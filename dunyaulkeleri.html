@@ -630,6 +630,190 @@
         }
 
         /**************************************************************
+         * 4. CANVAS & 3D GLOBE RENDERING (D3 Orthographic)
+         **************************************************************/
+        const canvas = document.getElementById('globe-canvas');
+        const ctx = canvas.getContext('2d');
+        const projection = d3.geoOrthographic().clipAngle(90).precision(0.4);
+        const path = d3.geoPath(projection, ctx);
+        const graticule = d3.geoGraticule10();
+
+        let width = 800;
+        let height = 600;
+        let baseScale = 250;
+        let currentScale = 250;
+        let currentRotate = [-25, -22, 0];
+        let isDragging = false;
+        let dragMoved = false;
+        let lastPos = [0, 0];
+        let velocity = [0, 0];
+        let inertiaId = null;
+        let transitionAnim = null;
+
+        function resizeCanvas() {
+            const rect = ui.globeContainer.getBoundingClientRect();
+            const w = Math.max(200, Math.floor(rect.width || window.innerWidth));
+            const h = Math.max(200, Math.floor(rect.height || window.innerHeight));
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            const oldBase = baseScale;
+            width = w;
+            height = h;
+            canvas.width = Math.floor(w * dpr);
+            canvas.height = Math.floor(h * dpr);
+            canvas.style.width = w + 'px';
+            canvas.style.height = h + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            baseScale = Math.min(w, h) * 0.42;
+            const ratio = oldBase > 0 ? (currentScale / oldBase) : 1;
+            currentScale = Math.max(baseScale * 0.75, baseScale * ratio);
+
+            projection
+                .translate([w / 2, h / 2])
+                .scale(currentScale)
+                .rotate(currentRotate);
+
+            renderGlobe();
+        }
+
+        function renderGlobe() {
+            if (!ctx || !width || !height) return;
+            ctx.clearRect(0, 0, width, height);
+
+            const cx = width / 2;
+            const cy = height / 2;
+            const r = currentScale;
+
+            // Outer subtle atmospheric glow
+            const atmo = ctx.createRadialGradient(cx, cy, r * 0.92, cx, cy, r * 1.14);
+            atmo.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+            atmo.addColorStop(0.55, 'rgba(14, 165, 233, 0.08)');
+            atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = atmo;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 1.14, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ocean sphere (OLED deep navy-black gradient)
+            const ocean = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+            ocean.addColorStop(0, '#0f2744');
+            ocean.addColorStop(0.65, '#071426');
+            ocean.addColorStop(1, '#02060d');
+            ctx.beginPath();
+            path({ type: 'Sphere' });
+            ctx.fillStyle = ocean;
+            ctx.fill();
+
+            // Graticule grid
+            ctx.beginPath();
+            path(graticule);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+
+            const now = performance.now();
+            const isFlashingWrong = state.flashWrongId && now < state.flashWrongUntil;
+
+            // Countries
+            for (let i = 0; i < state.features.length; i++) {
+                const f = state.features[i];
+                const info = COUNTRY_DB[f.id];
+                const inRegion = !info ? false : (state.region === 'ALL' || info.cont === state.region);
+
+                let fill = inRegion ? '#1f334a' : '#111827';
+                let stroke = inRegion ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)';
+                let lw = 0.65;
+
+                if (state.answeredCorrectIds.has(f.id)) {
+                    fill = '#059669';
+                    stroke = '#6ee7b7';
+                    lw = 0.9;
+                } else if (isFlashingWrong && f.id === state.flashWrongId) {
+                    fill = '#dc2626';
+                    stroke = '#fca5a5';
+                    lw = 1.2;
+                } else if (state.hintActive && state.currentTarget && f.id === state.currentTarget.id) {
+                    const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+                    fill = pulse > 0.5 ? '#f59e0b' : '#d97706';
+                    stroke = '#fde68a';
+                    lw = 1.4;
+                } else if (state.hoveredId && f.id === state.hoveredId && state.isPlaying) {
+                    fill = inRegion ? '#38bdf8' : '#334155';
+                    stroke = '#e0f2fe';
+                    lw = 1.0;
+                }
+
+                ctx.beginPath();
+                path(f);
+                ctx.fillStyle = fill;
+                ctx.fill();
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = lw;
+                ctx.stroke();
+            }
+
+            // Crisp sphere rim
+            ctx.beginPath();
+            path({ type: 'Sphere' });
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+        }
+
+        function animateTo(targetRotate, targetScale, duration = 650) {
+            if (transitionAnim) { cancelAnimationFrame(transitionAnim); transitionAnim = null; }
+            if (inertiaId) { cancelAnimationFrame(inertiaId); inertiaId = null; }
+
+            const startRotate = [...currentRotate];
+            const startScale = currentScale;
+            const rInterp = d3.interpolate(startRotate, targetRotate);
+            const sInterp = d3.interpolateNumber(startScale, targetScale);
+            const t0 = performance.now();
+
+            const step = (now) => {
+                const raw = Math.min(1, (now - t0) / duration);
+                const ease = 1 - Math.pow(1 - raw, 3);
+                currentRotate = rInterp(ease);
+                currentScale = sInterp(ease);
+                projection.rotate(currentRotate).scale(currentScale);
+                renderGlobe();
+                if (raw < 1) {
+                    transitionAnim = requestAnimationFrame(step);
+                } else {
+                    transitionAnim = null;
+                }
+            };
+            transitionAnim = requestAnimationFrame(step);
+        }
+
+        function focusRegion(regionKey) {
+            const v = REGION_VIEWS[regionKey] || REGION_VIEWS.ALL;
+            animateTo([...v.rotate], Math.min(baseScale * 4.5, baseScale * v.scaleMult), 700);
+        }
+
+        function focusCountry(feature, scaleMult = 1.8) {
+            try {
+                const [lon, lat] = d3.geoCentroid(feature);
+                if (!Number.isNaN(lon) && !Number.isNaN(lat)) {
+                    const targetScale = Math.max(currentScale, baseScale * scaleMult);
+                    animateTo([-lon, -lat, 0], Math.min(baseScale * 5.0, targetScale), 650);
+                }
+            } catch (_) {}
+        }
+
+        function fxLoop() {
+            const now = performance.now();
+            if ((state.flashWrongId && now < state.flashWrongUntil) || (state.hintActive && state.currentTarget)) {
+                renderGlobe();
+            } else if (state.flashWrongId && now >= state.flashWrongUntil) {
+                state.flashWrongId = null;
+                renderGlobe();
+            }
+            requestAnimationFrame(fxLoop);
+        }
+
+        /**************************************************************
          * 5. POINTER EVENTS (180° Aware Drag & Hit-Testing)
          **************************************************************/
         function isRotated() {
@@ -1067,26 +1251,97 @@
         window.addEventListener('resize', resizeCanvas);
 
         /**************************************************************
-         * 8. INITIALIZATION
+         * 8. INITIALIZATION (Redundant CDNs + Timeout + Fallback)
          **************************************************************/
-        window.onload = async function () {
-            resizeCanvas();
+        const WORLD_ATLAS_URLS = [
+            'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
+            'https://unpkg.com/world-atlas@2/countries-110m.json',
+            'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json'
+        ];
+
+        async function fetchWithTimeout(url, timeoutMs = 3500) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
             try {
-                const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                const res = await fetch(url, { signal: controller.signal, cache: 'force-cache' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
-                const world = await res.json();
-                state.features = topojson.feature(world, world.objects.countries).features.filter(f => f.id !== '010');
+                return await res.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        function buildFallbackFeatures() {
+            // Basic rectangular fallback polygons so the game still opens if all CDNs fail
+            const makeBox = (id, lon1, lat1, lon2, lat2) => ({
+                type: 'Feature',
+                id,
+                properties: {},
+                geometry: {
+                    type: 'Polygon',
+                    coordinates: [[[lon1, lat1], [lon2, lat1], [lon2, lat2], [lon1, lat2], [lon1, lat1]]]
+                }
+            });
+            return [
+                makeBox('792', 26, 36, 45, 42),   // Türkiye
+                makeBox('276', 6, 47, 15, 55),    // Almanya
+                makeBox('250', -5, 42, 8, 51),    // Fransa
+                makeBox('724', -9, 36, 3, 44),    // İspanya
+                makeBox('380', 7, 37, 18, 46),    // İtalya
+                makeBox('826', -8, 50, 2, 59),    // Birleşik Krallık
+                makeBox('840', -125, 25, -67, 49),// ABD
+                makeBox('076', -74, -33, -35, 5), // Brezilya
+                makeBox('156', 74, 18, 134, 53),  // Çin
+                makeBox('356', 68, 8, 97, 35),    // Hindistan
+                makeBox('392', 129, 31, 146, 45), // Japonya
+                makeBox('818', 25, 22, 35, 31),   // Mısır
+                makeBox('710', 17, -35, 33, -22), // Güney Afrika
+                makeBox('036', 113, -44, 154, -10)// Avustralya
+            ];
+        }
+
+        function hideLoadingOverlay() {
+            if (!ui.loading) return;
+            ui.loading.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => { ui.loading.classList.add('hidden'); }, 400);
+        }
+
+        window.onload = async function () {
+            if (typeof d3 === 'undefined' || typeof topojson === 'undefined') {
+                hideLoadingOverlay();
+                showToast('Harita kütüphanesi yüklenemedi', 'error');
+                return;
+            }
+
+            resizeCanvas();
+
+            let loadedWorld = null;
+            for (const url of WORLD_ATLAS_URLS) {
+                try {
+                    loadedWorld = await fetchWithTimeout(url, 3500);
+                    if (loadedWorld && loadedWorld.objects && loadedWorld.objects.countries) break;
+                } catch (err) {
+                    console.warn('CDN denemesi başarısız:', url, err);
+                }
+            }
+
+            try {
+                if (loadedWorld && loadedWorld.objects && loadedWorld.objects.countries) {
+                    state.features = topojson.feature(loadedWorld, loadedWorld.objects.countries).features.filter(f => f.id !== '010');
+                } else {
+                    state.features = buildFallbackFeatures();
+                    showToast('Çevrimdışı yedek harita açıldı', 'warn');
+                }
                 renderGlobe();
-                ui.loading.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => ui.loading.classList.add('hidden'), 400);
                 fxLoop();
             } catch (err) {
-                ui.loading.innerHTML = `
-                    <div class="text-red-400 font-bold text-lg mb-2">Bağlantı Hatası</div>
-                    <div class="text-zinc-400 text-xs max-w-xs text-center mb-4">Dünya haritası verisi yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.</div>
-                    <button onclick="location.reload()" class="glass-btn rounded-xl px-4 py-2 text-xs font-semibold text-white">Yeniden Dene</button>
-                `;
                 console.error(err);
+                state.features = buildFallbackFeatures();
+                renderGlobe();
+                fxLoop();
+                showToast('Yedek harita ile başlatıldı', 'warn');
+            } finally {
+                hideLoadingOverlay();
             }
         };
     </script>
