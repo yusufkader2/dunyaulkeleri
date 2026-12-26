@@ -1,1868 +1,1094 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Taktiksel İHA Avcısı 3D</title>
-<style>
-  :root {
-    --hud-green: #38f28c;
-    --hud-amber: #ffb84d;
-    --hud-red: #ff4d5a;
-    --hud-cyan: #4de8ff;
-    --hud-bg: rgba(8, 16, 20, 0.76);
-    --hud-border: rgba(56, 242, 140, 0.35);
-    --btn-size: clamp(58px, 8vh, 68px);
-    --top-btn-h: clamp(32px, 4.4vh, 38px);
-    --top-btn-w: clamp(82px, 11vw, 106px);
-    --safe-top: env(safe-area-inset-top, 0px);
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
-    --safe-left: env(safe-area-inset-left, 0px);
-    --safe-right: env(safe-area-inset-right, 0px);
-  }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dünya Bulmaca Pro</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- D3.js & TopoJSON -->
+    <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 
-  *, *::before, *::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    user-select: none !important;
-    -webkit-user-select: none !important;
-    -moz-user-select: none !important;
-    -ms-user-select: none !important;
-    -webkit-touch-callout: none !important;
-    -webkit-tap-highlight-color: transparent !important;
-    font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  }
+    <style>
+        :root {
+            --glass-bg: rgba(18, 18, 24, 0.74);
+            --glass-border: rgba(255, 255, 255, 0.13);
+            --glass-highlight: rgba(255, 255, 255, 0.07);
+        }
 
-  html, body {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-    overscroll-behavior: none;
-    background: #070d11;
-    color: #e6fff2;
-    touch-action: none;
-  }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
 
-  #game-canvas {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    z-index: 1;
-    touch-action: none;
-  }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
 
-  /* Signal Static Noise Overlay */
-  #static-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 4;
-    opacity: 0;
-    background-image: repeating-linear-gradient(
-      0deg,
-      rgba(255,255,255,0.12) 0px,
-      rgba(0,0,0,0.22) 2px,
-      transparent 4px
-    );
-    mix-blend-mode: screen;
-    transition: opacity 0.12s linear;
-  }
+        /* OLED Liquid Glass Surface */
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(22px) saturate(160%);
+            -webkit-backdrop-filter: blur(22px) saturate(160%);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), inset 0 1px 0 var(--glass-highlight);
+        }
 
-  /* Thermal Vignette Overlay */
-  #thermal-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 3;
-    opacity: 0;
-    background: radial-gradient(circle at center, transparent 52%, rgba(0, 12, 35, 0.72) 100%);
-    transition: opacity 0.2s ease;
-  }
-  body.thermal-active #thermal-overlay {
-    opacity: 1;
-  }
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            cursor: pointer;
+        }
 
-  /* Scope / Aiming Reticle Overlay */
-  #scope-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 5;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at center, transparent 34%, rgba(3, 8, 12, 0.86) 66%);
-  }
-  body.scope-active #scope-overlay {
-    display: flex;
-  }
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
 
-  .reticle-ring {
-    position: relative;
-    width: min(52vmin, 320px);
-    height: min(52vmin, 320px);
-    border: 1.5px solid rgba(56, 242, 140, 0.65);
-    border-radius: 50%;
-    box-shadow: 0 0 18px rgba(56, 242, 140, 0.2), inset 0 0 18px rgba(56, 242, 140, 0.12);
-  }
-  .reticle-cross-h {
-    position: absolute;
-    top: 50%;
-    left: -14%;
-    right: -14%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(56,242,140,0.85) 25%, transparent 46%, transparent 54%, rgba(56,242,140,0.85) 75%, transparent);
-  }
-  .reticle-cross-v {
-    position: absolute;
-    left: 50%;
-    top: -14%;
-    bottom: -14%;
-    width: 1px;
-    background: linear-gradient(180deg, transparent, rgba(56,242,140,0.85) 25%, transparent 46%, transparent 54%, rgba(56,242,140,0.85) 75%, transparent);
-  }
-  .reticle-dot {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: #ff4d5a;
-    box-shadow: 0 0 8px #ff4d5a;
-  }
-  .reticle-data {
-    position: absolute;
-    bottom: -30px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: var(--hud-green);
-    background: rgba(5, 12, 16, 0.85);
-    padding: 3px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--hud-border);
-    white-space: nowrap;
-  }
+        .glass-btn:active {
+            transform: scale(0.95);
+        }
 
-  /* Subtle Center Crosshair for non-scope modes */
-  #hip-crosshair {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    width: 18px;
-    height: 18px;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    z-index: 5;
-  }
-  body.scope-active #hip-crosshair {
-    display: none;
-  }
-  #hip-crosshair::before, #hip-crosshair::after {
-    content: '';
-    position: absolute;
-    background: rgba(56, 242, 140, 0.7);
-  }
-  #hip-crosshair::before { top: 8px; left: 0; right: 0; height: 2px; }
-  #hip-crosshair::after { left: 8px; top: 0; bottom: 0; width: 2px; }
+        .glass-btn.active {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.2));
+            border-color: rgba(52, 211, 153, 0.65);
+            color: #ecfdf5;
+            box-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
+        }
 
-  /* HUD Layer */
-  #hud {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    pointer-events: none;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: max(10px, var(--safe-top)) max(12px, var(--safe-right)) max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
-  }
+        /* Ambient subtle glow */
+        .ambient-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.09) 0%, rgba(0, 0, 0, 0) 62%);
+            z-index: 0;
+        }
 
-  /* Top Bar */
-  .top-bar {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+        /* Single wrapper that rotates 180deg for Player 2 (Globe + HUD + Card + Controls) */
+        .game-rotator {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            transform-origin: center center;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            z-index: 1;
+            overflow: hidden;
+        }
 
-  .telemetry-panel {
-    display: flex;
-    align-items: center;
-    gap: clamp(8px, 1.5vw, 16px);
-    background: var(--hud-bg);
-    border: 1px solid var(--hud-border);
-    backdrop-filter: blur(6px);
-    padding: 6px 12px;
-    border-radius: 8px;
-    pointer-events: auto;
-  }
+        .game-rotator.rotated-180 {
+            transform: rotate(180deg);
+        }
 
-  .stat-box {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 56px;
-  }
-  .stat-label {
-    font-size: 9px;
-    letter-spacing: 0.8px;
-    color: #8ab8a0;
-    font-weight: 700;
-  }
-  .stat-val {
-    font-size: clamp(12px, 1.7vw, 14px);
-    font-weight: 800;
-    color: var(--hud-green);
-    font-variant-numeric: tabular-nums;
-  }
-  .bar-track {
-    width: 100%;
-    height: 4px;
-    background: rgba(255,255,255,0.12);
-    border-radius: 2px;
-    overflow: hidden;
-  }
-  .bar-fill {
-    height: 100%;
-    width: 100%;
-    background: var(--hud-green);
-    transition: width 0.15s ease, background-color 0.2s ease;
-  }
+        #globe-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: grab;
+        }
 
-  /* Top Right Uniform Action Buttons */
-  .top-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    pointer-events: auto;
-  }
+        #globe-container:active {
+            cursor: grabbing;
+        }
 
-  .uniform-top-btn {
-    width: var(--top-btn-w);
-    height: var(--top-btn-h);
-    background: var(--hud-bg);
-    border: 1px solid var(--hud-border);
-    color: #e6fff2;
-    border-radius: 7px;
-    font-size: clamp(10px, 1.3vw, 12px);
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    backdrop-filter: blur(6px);
-    transition: background 0.15s, border-color 0.15s, transform 0.08s;
-  }
-  .uniform-top-btn:hover {
-    background: rgba(56, 242, 140, 0.18);
-    border-color: var(--hud-green);
-  }
-  .uniform-top-btn:active {
-    transform: scale(0.96);
-  }
-  .uniform-top-btn.active {
-    background: rgba(56, 242, 140, 0.26);
-    border-color: var(--hud-green);
-    color: var(--hud-green);
-  }
+        /* Animations */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(14px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-in {
+            animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
 
-  /* Warning Banner */
-  #warning-banner {
-    position: fixed;
-    top: 64px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 12;
-    background: rgba(180, 20, 35, 0.88);
-    border: 1px solid #ff808b;
-    color: #fff;
-    padding: 6px 16px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    display: none;
-    text-align: center;
-    box-shadow: 0 4px 16px rgba(255, 40, 60, 0.4);
-    animation: pulseWarn 0.8s infinite alternate;
-  }
-  @keyframes pulseWarn {
-    from { opacity: 0.78; transform: translateX(-50%) scale(0.98); }
-    to { opacity: 1; transform: translateX(-50%) scale(1.02); }
-  }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.12);
+            border-top-color: #10b981;
+            border-radius: 50%;
+            animation: spin 0.85s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* Kill / Event Toast */
-  #toast-feed {
-    position: fixed;
-    top: 102px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 11;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    pointer-events: none;
-  }
-  .toast-item {
-    background: rgba(8, 22, 16, 0.88);
-    border: 1px solid var(--hud-green);
-    color: var(--hud-green);
-    padding: 4px 12px;
-    border-radius: 5px;
-    font-size: 12px;
-    font-weight: 700;
-    animation: fadeUp 2.2s forwards;
-  }
-  @keyframes fadeUp {
-    0% { opacity: 0; transform: translateY(8px); }
-    15% { opacity: 1; transform: translateY(0); }
-    80% { opacity: 1; }
-    100% { opacity: 0; transform: translateY(-10px); }
-  }
-
-  /* Bottom Controls Zone */
-  .bottom-zone {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    width: 100%;
-    position: relative;
-  }
-
-  /* Zoom Selector: ONLY visible when scope/aiming mode is active, placed cleanly above bottom edge */
-  #zoom-panel {
-    position: fixed;
-    top: max(62px, calc(var(--safe-top) + 52px));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 15;
-    display: none;
-    align-items: center;
-    gap: 8px;
-    background: var(--hud-bg);
-    border: 1px solid var(--hud-border);
-    backdrop-filter: blur(8px);
-    padding: 5px 12px;
-    border-radius: 10px;
-    pointer-events: auto;
-  }
-  body.scope-active #zoom-panel {
-    display: flex;
-  }
-
-  .zoom-step-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
-    border: 1px solid var(--hud-border);
-    background: rgba(56, 242, 140, 0.16);
-    color: var(--hud-green);
-    font-size: 18px;
-    font-weight: 800;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .zoom-step-btn:active {
-    background: rgba(56, 242, 140, 0.35);
-  }
-  #zoom-slider {
-    width: clamp(100px, 24vw, 180px);
-    accent-color: var(--hud-green);
-    cursor: pointer;
-    height: 6px;
-  }
-  #zoom-readout {
-    min-width: 44px;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--hud-green);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Mobile Joysticks */
-  .joystick-wrap {
-    display: none;
-    pointer-events: auto;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-  body.mobile-mode .joystick-wrap {
-    display: flex;
-  }
-
-  .joy-base {
-    width: clamp(104px, 14.5vw, 126px);
-    height: clamp(104px, 14.5vw, 126px);
-    border-radius: 50%;
-    background: rgba(10, 22, 26, 0.58);
-    border: 2px solid rgba(56, 242, 140, 0.38);
-    position: relative;
-    touch-action: none;
-  }
-  .joy-knob {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #5effa8, #1f9e5b);
-    border: 2px solid #c9ffe2;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 2px 10px rgba(0,0,0,0.5);
-    pointer-events: none;
-  }
-  .joy-label {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    color: rgba(200, 245, 220, 0.8);
-  }
-
-  /* ERGONOMIC NON-OVERLAPPING COMBAT LAYOUT */
-  /* Left-side secondary tactile buttons (Termal & Turbo) on mobile so right thumb has clean dedicated space */
-  .left-side-cluster {
-    display: flex;
-    align-items: flex-end;
-    gap: 14px;
-  }
-
-  .secondary-pad {
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .right-controls-cluster {
-    display: flex;
-    align-items: flex-end;
-    gap: 18px;
-  }
-
-  /* Dedicated Ergonomic Arc/Staggered Pad for NİŞAN & ATEŞ (Zero overlap, generous gap) */
-  .primary-combat-pad {
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 14px;
-    padding-bottom: 4px;
-  }
-
-  .uniform-action-btn {
-    width: var(--btn-size);
-    height: var(--btn-size);
-    border-radius: 16px;
-    border: 1.5px solid var(--hud-border);
-    background: rgba(10, 22, 26, 0.82);
-    backdrop-filter: blur(6px);
-    color: #e6fff2;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    cursor: pointer;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.48);
-    transition: transform 0.08s, background 0.15s, border-color 0.15s;
-    touch-action: none;
-  }
-  .uniform-action-btn span.ico {
-    font-size: 20px;
-    line-height: 1;
-    pointer-events: none;
-  }
-  .uniform-action-btn span:last-child {
-    pointer-events: none;
-  }
-  .uniform-action-btn:active {
-    transform: scale(0.93);
-  }
-
-  /* Offset NİŞAN slightly inward and above ATEŞ for natural thumb arc */
-  .btn-aim {
-    margin-right: 16px;
-  }
-  .btn-aim.active {
-    background: rgba(56, 242, 140, 0.34);
-    border-color: var(--hud-green);
-    color: var(--hud-green);
-    box-shadow: 0 0 18px rgba(56, 242, 140, 0.35);
-  }
-
-  .btn-fire {
-    border-color: rgba(255, 77, 90, 0.78);
-    background: rgba(82, 15, 24, 0.86);
-    color: #ffd6da;
-  }
-  .btn-fire:active, .btn-fire.firing {
-    background: rgba(235, 45, 62, 0.9);
-    border-color: #ff9aa2;
-    box-shadow: 0 0 20px rgba(255, 77, 90, 0.55);
-  }
-
-  .btn-thermal.active {
-    background: rgba(77, 232, 255, 0.3);
-    border-color: var(--hud-cyan);
-    color: var(--hud-cyan);
-  }
-
-  /* PC Hint Strip */
-  #pc-hints {
-    position: fixed;
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 9;
-    font-size: 11px;
-    color: rgba(210, 245, 225, 0.8);
-    background: rgba(8, 16, 20, 0.72);
-    border: 1px solid rgba(56, 242, 140, 0.25);
-    padding: 5px 12px;
-    border-radius: 6px;
-    pointer-events: none;
-    white-space: nowrap;
-  }
-  body.mobile-mode #pc-hints {
-    display: none;
-  }
-
-  /* Modals (Start Screen & Hangar) */
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 30;
-    background: rgba(4, 10, 14, 0.84);
-    backdrop-filter: blur(8px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-  .modal-card {
-    width: min(680px, 100%);
-    max-height: 90dvh;
-    overflow-y: auto;
-    background: #0b161c;
-    border: 1px solid var(--hud-border);
-    border-radius: 14px;
-    padding: clamp(16px, 3vw, 26px);
-    box-shadow: 0 20px 50px rgba(0,0,0,0.75);
-  }
-  .modal-title {
-    font-size: clamp(20px, 3.2vw, 28px);
-    font-weight: 900;
-    color: var(--hud-green);
-    letter-spacing: 1px;
-    margin-bottom: 6px;
-  }
-  .modal-sub {
-    font-size: 13px;
-    color: #9dc4b0;
-    margin-bottom: 18px;
-    line-height: 1.45;
-  }
-
-  .mode-select-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 18px;
-  }
-  .mode-card {
-    padding: 12px;
-    border-radius: 10px;
-    border: 1.5px solid rgba(56, 242, 140, 0.25);
-    background: rgba(18, 34, 42, 0.6);
-    cursor: pointer;
-    text-align: center;
-    transition: all 0.15s;
-  }
-  .mode-card.selected {
-    border-color: var(--hud-green);
-    background: rgba(56, 242, 140, 0.16);
-  }
-  .mode-card h4 {
-    font-size: 14px;
-    color: #fff;
-    margin-bottom: 3px;
-  }
-  .mode-card p {
-    font-size: 11px;
-    color: #9dc4b0;
-  }
-
-  .primary-btn {
-    width: 100%;
-    height: 46px;
-    border-radius: 9px;
-    border: none;
-    background: linear-gradient(135deg, #2be37d, #19a85a);
-    color: #04140b;
-    font-size: 15px;
-    font-weight: 900;
-    letter-spacing: 0.8px;
-    cursor: pointer;
-    box-shadow: 0 6px 20px rgba(43, 227, 125, 0.35);
-  }
-  .primary-btn:hover {
-    filter: brightness(1.07);
-  }
-
-  /* Hangar Upgrades Grid */
-  .upgrade-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .upg-item {
-    background: rgba(16, 30, 36, 0.85);
-    border: 1px solid rgba(56, 242, 140, 0.25);
-    border-radius: 10px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .upg-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .upg-name {
-    font-size: 13px;
-    font-weight: 800;
-    color: #fff;
-  }
-  .upg-lvl {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--hud-cyan);
-  }
-  .upg-desc {
-    font-size: 11px;
-    color: #9abfb0;
-  }
-  .upg-buy-btn {
-    height: 36px;
-    border-radius: 7px;
-    border: 1px solid var(--hud-green);
-    background: rgba(56, 242, 140, 0.16);
-    color: var(--hud-green);
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .upg-buy-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-    border-color: #556b60;
-    color: #8aa396;
-  }
-
-  @media (max-width: 720px) {
-    :root {
-      --btn-size: 58px;
-      --top-btn-w: 74px;
-      --top-btn-h: 32px;
-    }
-    .telemetry-panel {
-      padding: 5px 8px;
-      gap: 7px;
-    }
-    .stat-box {
-      min-width: 46px;
-    }
-    .right-controls-cluster {
-      gap: 12px;
-    }
-    .btn-aim {
-      margin-right: 12px;
-    }
-  }
-</style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
 </head>
-<body oncontextmenu="return false;" onselectstart="return false;" ondragstart="return false;">
+<body>
+    <div class="ambient-glow"></div>
 
-<canvas id="game-canvas"></canvas>
-<div id="thermal-overlay"></div>
-<div id="static-overlay"></div>
-<div id="hip-crosshair"></div>
-
-<!-- Precision Scope Overlay -->
-<div id="scope-overlay">
-  <div class="reticle-ring">
-    <div class="reticle-cross-h"></div>
-    <div class="reticle-cross-v"></div>
-    <div class="reticle-dot"></div>
-    <div class="reticle-data" id="scope-telemetry">MESAFE: --- m | ZOOM: 1.0x</div>
-  </div>
-</div>
-
-<!-- Warning & Toast Feed -->
-<div id="warning-banner">⚠️ SİNYAL ZAYIF! ÜSSE DÖNÜN</div>
-<div id="toast-feed"></div>
-
-<!-- Main HUD -->
-<div id="hud">
-  <div class="top-bar">
-    <div class="telemetry-panel">
-      <div class="stat-box">
-        <span class="stat-label">BATARYA</span>
-        <span class="stat-val" id="val-bat">100%</span>
-        <div class="bar-track"><div class="bar-fill" id="bar-bat"></div></div>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">SİNYAL</span>
-        <span class="stat-val" id="val-sig">100%</span>
-        <div class="bar-track"><div class="bar-fill" id="bar-sig"></div></div>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">İRTİFA</span>
-        <span class="stat-val" id="val-alt">25m</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">ÜS MESAFE</span>
-        <span class="stat-val" id="val-dist">0m</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">BAKİYE</span>
-        <span class="stat-val" id="val-credits" style="color:#ffd24d;">150 ₺</span>
-      </div>
-    </div>
-
-    <!-- Uniform Top Buttons -->
-    <div class="top-actions">
-      <button type="button" class="uniform-top-btn" id="btn-cam" title="Kamera Açısı (C)">KAMERA</button>
-      <button type="button" class="uniform-top-btn" id="btn-mode-toggle" title="Kontrol Modu">MOD: PC</button>
-      <button type="button" class="uniform-top-btn" id="btn-base" title="Üsse Dön & Şarj Et (R)">ÜSSE DÖN</button>
-      <button type="button" class="uniform-top-btn" id="btn-hangar" title="Hangar & Geliştirme (H)">HANGAR</button>
-    </div>
-  </div>
-
-  <!-- Zoom Selector: ONLY visible when Scope/Aiming mode is active -->
-  <div id="zoom-panel">
-    <button type="button" class="zoom-step-btn" id="btn-zoom-out" aria-label="Uzaklaştır">−</button>
-    <input type="range" id="zoom-slider" min="1" max="4" step="0.1" value="1" />
-    <button type="button" class="zoom-step-btn" id="btn-zoom-in" aria-label="Yakınlaştır">+</button>
-    <span id="zoom-readout">1.0x</span>
-  </div>
-
-  <!-- Bottom Controls (Ergonomic Separation: Left Joystick + Utility | Right Joystick + Aim/Fire Arc) -->
-  <div class="bottom-zone">
-    <div class="left-side-cluster">
-      <!-- Left Joystick (Mobile) -->
-      <div class="joystick-wrap" id="joy-left-wrap">
-        <div class="joy-base" id="joy-left">
-          <div class="joy-knob" id="knob-left"></div>
+    <!-- =====================================================
+         FULL GAME ROTATOR (Globe + Top HUD + Zoom + Question)
+         Rotates 180° smoothly when Player 2's turn starts
+    ====================================================== -->
+    <div id="game-rotator" class="game-rotator">
+        <!-- 3D Globe Canvas -->
+        <div id="globe-container">
+            <canvas id="globe-canvas"></canvas>
         </div>
-        <span class="joy-label">İLERİ / YÖN</span>
-      </div>
 
-      <!-- Utility Action Buttons (Termal & Turbo) separated from Aim/Fire -->
-      <div class="secondary-pad">
-        <button type="button" class="uniform-action-btn btn-thermal" id="btn-thermal" title="Termal Görüş (T)">
-          <span class="ico">🌡️</span>
-          <span>TERMAL</span>
-        </button>
-        <button type="button" class="uniform-action-btn" id="btn-boost" title="Turbo Hız (Shift)">
-          <span class="ico">⚡</span>
-          <span>TURBO</span>
-        </button>
-      </div>
-    </div>
+        <!-- Top Floating Bar -->
+        <div id="top-bar" class="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none hidden">
+            <!-- Left: Menu & Sound -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-home" class="glass-btn rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold text-white" title="Ana Menü">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                    <span class="hidden sm:inline">Menü</span>
+                </button>
+                <button id="btn-sound" class="glass-btn rounded-2xl p-2.5 flex items-center justify-center text-white" title="Sesi Aç/Kapat">
+                    <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 hidden text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+                </button>
+            </div>
 
-    <!-- Right Controls Cluster -->
-    <div class="right-controls-cluster">
-      <!-- Right Joystick (Mobile) -->
-      <div class="joystick-wrap" id="joy-right-wrap">
-        <div class="joy-base" id="joy-right">
-          <div class="joy-knob" id="knob-right"></div>
+            <!-- Center: HUD Stats -->
+            <div id="hud-stats" class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 text-xs sm:text-sm pointer-events-auto">
+                <!-- Dynamic -->
+            </div>
+
+            <!-- Right: Zoom & Focus Controls -->
+            <div class="flex items-center gap-1.5 pointer-events-auto">
+                <button id="btn-zoom-in" class="glass-btn rounded-xl w-9 h-9 flex items-center justify-center text-lg font-medium text-white" title="Yakınlaştır">+</button>
+                <button id="btn-zoom-out" class="glass-btn rounded-xl w-9 h-9 flex items-center justify-center text-lg font-medium text-white" title="Uzaklaştır">−</button>
+                <button id="btn-reset-view" class="glass-btn rounded-xl px-2.5 h-9 flex items-center justify-center gap-1 text-xs font-medium text-white" title="Kıtaya Odakla">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v4m0 12v4m10-10h-4M6 12H2"/></svg>
+                    <span class="hidden md:inline">Odakla</span>
+                </button>
+            </div>
         </div>
-        <span class="joy-label">İRTİFA / BAKIŞ</span>
-      </div>
 
-      <!-- Ergonomic Staggered Aim & Fire Buttons (Zero overlap) -->
-      <div class="primary-combat-pad">
-        <button type="button" class="uniform-action-btn btn-aim" id="btn-aim" title="Nişan Kamerası (Sağ Tık / F)">
-          <span class="ico">🎯</span>
-          <span>NİŞAN</span>
-        </button>
-        <button type="button" class="uniform-action-btn btn-fire" id="btn-fire" title="Ateş Et (Sol Tık / Boşluk)">
-          <span class="ico">🔥</span>
-          <span>ATEŞ</span>
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div id="pc-hints">
-  <b>PC:</b> [W/A/S/D] Uçuş • [Q/E] İrtifa • [Fare / ←/→] Bakış • [Sağ Tık / F] Nişan & Zoom • [Sol Tık / Space] Ateş • [T] Termal • [C] Kamera • [H] Hangar
-</div>
-
-<!-- Start Modal -->
-<div class="modal-backdrop" id="start-modal">
-  <div class="modal-card">
-    <div class="modal-title">TAKTİKSEL İHA AVCISI 3D</div>
-    <p class="modal-sub">
-      Dağlık arazide taktiksel dronunu uçur; tavşan, tilki ve dağ geyiklerini avla. Üs kulesinden çok uzaklaşır veya yüksek sırtların arkasına geçersen sinyalin kesilir. Kazandığın <b>₺</b> ile Hangar'dan batarya, anten, silah ve optik zoom geliştir!
-    </p>
-    <div class="mode-select-row">
-      <div class="mode-card selected" id="select-pc">
-        <h4>💻 BİLGİSAYAR MODU</h4>
-        <p>Klavye + Fare kontrolü, tam ekran uçuş</p>
-      </div>
-      <div class="mode-card" id="select-mobile">
-        <h4>📱 MOBİL / DOKUNMATİK</h4>
-        <p>Çift sanal joystick + ergonomik dokunmatik tuşlar</p>
-      </div>
-    </div>
-    <button type="button" class="primary-btn" id="btn-start-game">GÖREVE BAŞLA</button>
-  </div>
-</div>
-
-<!-- Hangar Upgrade Modal -->
-<div class="modal-backdrop" id="hangar-modal" style="display:none;">
-  <div class="modal-card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <div class="modal-title" style="margin:0;">HANGAR & MODİFİYE</div>
-      <div style="font-size:16px; font-weight:900; color:#ffd24d;" id="hangar-credits">150 ₺</div>
-    </div>
-    <p class="modal-sub">Hangar'a girdiğinde dron üsse döner ve bataryası %100 şarj olur.</p>
-    <div class="upgrade-grid" id="upgrade-list"></div>
-    <button type="button" class="primary-btn" id="btn-close-hangar">UÇUŞA DEVAM ET</button>
-  </div>
-</div>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-  }
-}
-</script>
-
-<script type="module">
-import * as THREE from 'three';
-
-/* =========================================================
-   0. STRICT VIEWPORT LOCK & ANTI-SELECTION GUARD
-   ========================================================= */
-document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
-document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
-document.addEventListener('selectstart', (e) => e.preventDefault());
-document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
-
-document.addEventListener('touchmove', (e) => {
-  // Allow scrolling only inside modal cards
-  if (!e.target.closest('.modal-card')) {
-    e.preventDefault();
-  }
-}, { passive: false });
-
-/* =========================================================
-   1. GAME STATE & UPGRADES
-   ========================================================= */
-const state = {
-  started: false,
-  paused: false,
-  isMobile: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 820,
-  camMode: 0, // 0: 3rd Person Chase, 1: FPV Nose
-  aiming: false,
-  thermal: false,
-  boosting: false,
-  zoom: 1.0,
-  credits: 150,
-  battery: 100,
-  signal: 100,
-  signalLostTimer: 0,
-  fireCooldown: 0,
-  upgrades: {
-    battery: { name: 'Lityum-Sülfür Batarya', desc: 'Uçuş süresini ve enerji verimliliğini artırır.', lvl: 1, max: 5, cost: 100 },
-    antenna: { name: 'Yüksek Kazançlı Anten', desc: 'Maksimum sinyal menzilini ve dağ arkası çekimi güçlendirir.', lvl: 1, max: 5, cost: 110 },
-    motor:   { name: 'Fırçasız Turbo Motor', desc: 'Uçuş hızını ve dağlara tırmanma gücünü artırır.', lvl: 1, max: 5, cost: 100 },
-    weapon:  { name: 'Hassas Dart / Lazer Topu', desc: 'Atış hızı, mermi sürati ve vuruş yarıçapını artırır.', lvl: 1, max: 5, cost: 130 },
-    optics:  { name: 'Değişken Optik Dürbün', desc: 'Nişan kamerası maksimum yakınlaştırma (Zoom) kapasitesini artırır.', lvl: 1, max: 5, cost: 120 }
-  }
-};
-
-function getMaxZoom() {
-  return 2.5 + (state.upgrades.optics.lvl - 1) * 2.25;
-}
-function getMaxSignalRange() {
-  return 340 + (state.upgrades.antenna.lvl - 1) * 140;
-}
-function getDroneSpeed() {
-  return 28 + (state.upgrades.motor.lvl - 1) * 7;
-}
-function getBatteryDrainRate() {
-  return 0.85 / (1 + (state.upgrades.battery.lvl - 1) * 0.28);
-}
-
-/* =========================================================
-   2. THREE.JS SCENE, RENDERER & TERRAIN
-   ========================================================= */
-const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-const scene = new THREE.Scene();
-const skyColorNormal = new THREE.Color(0x87b5c9);
-const skyColorThermal = new THREE.Color(0x060b19);
-scene.background = skyColorNormal.clone();
-scene.fog = new THREE.FogExp2(0x87b5c9, 0.0014);
-
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 2200);
-
-// Lights
-const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x3b5234, 0.85);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.35);
-sunLight.position.set(180, 320, 140);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 900;
-const dShadow = 260;
-sunLight.shadow.camera.left = -dShadow;
-sunLight.shadow.camera.right = dShadow;
-sunLight.shadow.camera.top = dShadow;
-sunLight.shadow.camera.bottom = -dShadow;
-scene.add(sunLight);
-
-// Deterministic Mountainous Terrain Function
-function getTerrainHeight(x, z) {
-  const distFromBase = Math.hypot(x, z);
-  const baseFlatten = THREE.MathUtils.smoothstep(distFromBase, 18, 65);
-  const h1 = Math.sin(x * 0.009) * Math.cos(z * 0.009) * 42;
-  const h2 = Math.sin(x * 0.022 + 1.3) * Math.sin(z * 0.019) * 18;
-  const h3 = Math.cos((x + z) * 0.045) * 5;
-  const ridge = Math.max(0, (distFromBase - 140) * 0.24) * (0.55 + 0.45 * Math.sin(x * 0.012) * Math.cos(z * 0.012));
-  return Math.max(0, (h1 + h2 + h3 + ridge + 14) * baseFlatten);
-}
-
-const TERRAIN_SIZE = 1800;
-const TERRAIN_SEG = 150;
-const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_SEG);
-terrainGeo.rotateX(-Math.PI / 2);
-
-const posAttr = terrainGeo.attributes.position;
-const colors = [];
-const cGrass = new THREE.Color(0x3a6b35);
-const cForest = new THREE.Color(0x284d27);
-const cRock = new THREE.Color(0x6b6862);
-const cSnow = new THREE.Color(0xeef4f7);
-
-for (let i = 0; i < posAttr.count; i++) {
-  const x = posAttr.getX(i);
-  const z = posAttr.getZ(i);
-  const y = getTerrainHeight(x, z);
-  posAttr.setY(i, y);
-
-  const col = new THREE.Color();
-  if (y < 18) col.copy(cGrass).lerp(cForest, y / 18);
-  else if (y < 58) col.copy(cForest).lerp(cRock, (y - 18) / 40);
-  else col.copy(cRock).lerp(cSnow, Math.min(1, (y - 58) / 38));
-  colors.push(col.r, col.g, col.b);
-}
-terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-terrainGeo.computeVertexNormals();
-
-const terrainMatNormal = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.9,
-  metalness: 0.05
-});
-const terrainMatThermal = new THREE.MeshBasicMaterial({
-  color: 0x101d3b,
-  wireframe: false
-});
-const terrainMesh = new THREE.Mesh(terrainGeo, terrainMatNormal);
-terrainMesh.receiveShadow = true;
-scene.add(terrainMesh);
-
-// Base Station & Signal Tower at (0, 0, 0)
-const baseGroup = new THREE.Group();
-const padMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(12, 13, 0.6, 24),
-  new THREE.MeshStandardMaterial({ color: 0x2b3338, roughness: 0.7 })
-);
-padMesh.position.y = 0.3;
-padMesh.receiveShadow = true;
-baseGroup.add(padMesh);
-
-const ringMesh = new THREE.Mesh(
-  new THREE.RingGeometry(8.5, 9.5, 32),
-  new THREE.MeshBasicMaterial({ color: 0x38f28c, side: THREE.DoubleSide })
-);
-ringMesh.rotation.x = -Math.PI / 2;
-ringMesh.position.y = 0.65;
-baseGroup.add(ringMesh);
-
-const towerMesh = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.4, 1.4, 24, 8),
-  new THREE.MeshStandardMaterial({ color: 0xd94343, metalness: 0.4, roughness: 0.5 })
-);
-towerMesh.position.set(14, 12, -10);
-baseGroup.add(towerMesh);
-
-const beaconMesh = new THREE.Mesh(
-  new THREE.SphereGeometry(0.9, 12, 12),
-  new THREE.MeshBasicMaterial({ color: 0x38f28c })
-);
-beaconMesh.position.set(14, 24.5, -10);
-baseGroup.add(beaconMesh);
-scene.add(baseGroup);
-
-// Trees
-const treeGroup = new THREE.Group();
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525 });
-const leavesMatNormal = new THREE.MeshStandardMaterial({ color: 0x1f4722, roughness: 0.85 });
-const leavesMatThermal = new THREE.MeshBasicMaterial({ color: 0x182b52 });
-const treeMeshes = [];
-
-for (let i = 0; i < 240; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const radius = 28 + Math.random() * 680;
-  const tx = Math.cos(angle) * radius;
-  const tz = Math.sin(angle) * radius;
-  const ty = getTerrainHeight(tx, tz);
-  if (ty > 52) continue;
-
-  const tree = new THREE.Group();
-  const scale = 0.8 + Math.random() * 0.9;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * scale, 0.55 * scale, 4 * scale, 6), trunkMat);
-  trunk.position.y = 2 * scale;
-  const crown = new THREE.Mesh(new THREE.ConeGeometry(2.6 * scale, 7.5 * scale, 7), leavesMatNormal);
-  crown.position.y = 6.5 * scale;
-  tree.add(trunk, crown);
-  tree.position.set(tx, ty, tz);
-  treeGroup.add(tree);
-  treeMeshes.push(crown);
-}
-scene.add(treeGroup);
-
-/* =========================================================
-   3. PLAYER TACTICAL DRONE
-   ========================================================= */
-const drone = {
-  pos: new THREE.Vector3(0, 18, 0),
-  vel: new THREE.Vector3(),
-  yaw: 0,
-  pitch: -0.18
-};
-
-const droneGroup = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1d262b, metalness: 0.65, roughness: 0.35 });
-
-const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.8), bodyMat);
-chassis.castShadow = true;
-droneGroup.add(chassis);
-
-const gunPod = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 1.1, 8), bodyMat);
-gunPod.rotation.x = Math.PI / 2;
-gunPod.position.set(0, -0.25, -0.4);
-droneGroup.add(gunPod);
-
-const rotors = [];
-const armOffsets = [
-  [-1.05, 0.1, -1.05],
-  [ 1.05, 0.1, -1.05],
-  [-1.05, 0.1,  1.05],
-  [ 1.05, 0.1,  1.05]
-];
-armOffsets.forEach(([ax, ay, az], idx) => {
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.12), bodyMat);
-  arm.position.set(ax * 0.5, ay, az * 0.5);
-  arm.rotation.y = idx === 0 || idx === 3 ? Math.PI / 4 : -Math.PI / 4;
-  droneGroup.add(arm);
-
-  const rotor = new THREE.Mesh(
-    new THREE.BoxGeometry(1.15, 0.02, 0.11),
-    new THREE.MeshBasicMaterial({ color: 0x9ab0ba, transparent: true, opacity: 0.75 })
-  );
-  rotor.position.set(ax, ay + 0.12, az);
-  droneGroup.add(rotor);
-  rotors.push(rotor);
-
-  const navLed = new THREE.Mesh(
-    new THREE.SphereGeometry(0.07, 6, 6),
-    new THREE.MeshBasicMaterial({ color: az < 0 ? 0xff3b4e : 0x38f28c })
-  );
-  navLed.position.set(ax, ay - 0.05, az);
-  droneGroup.add(navLed);
-});
-
-scene.add(droneGroup);
-
-/* =========================================================
-   4. WILDLIFE TARGETS (Rabbits, Foxes, Mountain Deer)
-   ========================================================= */
-const animals = [];
-const animalTypes = [
-  { type: 'TAVŞAN', reward: 45, speed: 6.5, size: 0.85, color: 0xc2b29b, minH: 0, maxH: 34, hitRadius: 1.5 },
-  { type: 'KIZIL TİLKİ', reward: 85, speed: 9.0, size: 1.25, color: 0xc95b2b, minH: 8, maxH: 52, hitRadius: 1.9 },
-  { type: 'DAĞ GEYİĞİ', reward: 140, speed: 10.5, size: 1.85, color: 0x7d5836, minH: 22, maxH: 88, hitRadius: 2.4 }
-];
-
-function createAnimalMesh(spec) {
-  const g = new THREE.Group();
-  const matNormal = new THREE.MeshStandardMaterial({ color: spec.color, roughness: 0.8 });
-  const matThermal = new THREE.MeshBasicMaterial({ color: 0xff5e1a });
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7 * spec.size, 0.65 * spec.size, 1.35 * spec.size), matNormal);
-  body.position.y = 0.55 * spec.size;
-  body.castShadow = true;
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.52 * spec.size, 0.52 * spec.size, 0.62 * spec.size), matNormal);
-  head.position.set(0, 0.92 * spec.size, -0.78 * spec.size);
-
-  g.add(body, head);
-
-  if (spec.type === 'TAVŞAN') {
-    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.14), matNormal);
-    earL.position.set(-0.14, 1.35 * spec.size, -0.75 * spec.size);
-    const earR = earL.clone();
-    earR.position.x = 0.14;
-    g.add(earL, earR);
-  } else if (spec.type === 'DAĞ GEYİĞİ') {
-    const antlerMat = new THREE.MeshStandardMaterial({ color: 0xe3d5be });
-    const antL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.75, 0.08), antlerMat);
-    antL.position.set(-0.22, 1.55 * spec.size, -0.75 * spec.size);
-    antL.rotation.z = 0.25;
-    const antR = antL.clone();
-    antR.position.x = 0.22;
-    antR.rotation.z = -0.25;
-    g.add(antL, antR);
-  }
-
-  g.userData = { matNormal, matThermal, meshes: [body, head] };
-  return g;
-}
-
-function spawnAnimal(initial = false) {
-  const spec = animalTypes[Math.floor(Math.random() * animalTypes.length)];
-  let ax = 0, az = 0, ay = 0;
-  for (let tries = 0; tries < 25; tries++) {
-    const ang = Math.random() * Math.PI * 2;
-    const rad = (initial ? 35 : 65) + Math.random() * 520;
-    ax = Math.cos(ang) * rad;
-    az = Math.sin(ang) * rad;
-    ay = getTerrainHeight(ax, az);
-    if (ay >= spec.minH && ay <= spec.maxH) break;
-  }
-
-  const mesh = createAnimalMesh(spec);
-  mesh.position.set(ax, ay, az);
-  if (state.thermal) {
-    mesh.userData.meshes.forEach(m => m.material = mesh.userData.matThermal);
-  }
-  scene.add(mesh);
-
-  animals.push({
-    mesh,
-    spec,
-    heading: Math.random() * Math.PI * 2,
-    turnTimer: 1 + Math.random() * 3
-  });
-}
-
-for (let i = 0; i < 28; i++) spawnAnimal(true);
-
-/* =========================================================
-   5. PROJECTILES & EXPLOSION PARTICLES
-   ========================================================= */
-const projectiles = [];
-const particles = [];
-
-function fireWeapon() {
-  if (!state.started || state.paused || state.fireCooldown > 0) return;
-  if (state.signal <= 5) {
-    showToast('SİNYAL YOK! ATEŞLEME KİLİTLİ');
-    return;
-  }
-
-  const wLvl = state.upgrades.weapon.lvl;
-  state.fireCooldown = Math.max(0.14, 0.42 - (wLvl - 1) * 0.06);
-
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  const startPos = (state.aiming || state.camMode === 1)
-    ? camera.position.clone().addScaledVector(dir, 1.2)
-    : drone.pos.clone().add(new THREE.Vector3(0, -0.3, 0)).addScaledVector(dir, 1.5);
-
-  const bolt = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22 + wLvl * 0.04, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xff4d5a })
-  );
-  bolt.position.copy(startPos);
-  scene.add(bolt);
-
-  projectiles.push({
-    mesh: bolt,
-    vel: dir.multiplyScalar(165 + wLvl * 28),
-    life: 2.4,
-    bonusRadius: (wLvl - 1) * 0.45
-  });
-}
-
-function spawnBurst(pos, colorHex) {
-  for (let i = 0; i < 14; i++) {
-    const p = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 0.25, 0.25),
-      new THREE.MeshBasicMaterial({ color: colorHex })
-    );
-    p.position.copy(pos);
-    scene.add(p);
-    particles.push({
-      mesh: p,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 14, Math.random() * 10 + 3, (Math.random() - 0.5) * 14),
-      life: 0.65
-    });
-  }
-}
-
-/* =========================================================
-   6. UI & INPUT CONTROLS (PC + MOBILE + ERGONOMIC TOUCH)
-   ========================================================= */
-const keys = {};
-let firingHeld = false;
-
-window.addEventListener('keydown', (e) => {
-  keys[e.code] = true;
-  if (!state.started) return;
-
-  if (e.code === 'Space') { e.preventDefault(); firingHeld = true; fireWeapon(); }
-  if (e.code === 'KeyF') toggleAim();
-  if (e.code === 'KeyT') toggleThermal();
-  if (e.code === 'KeyC') cycleCamera();
-  if (e.code === 'KeyH') openHangar();
-  if (e.code === 'KeyR') returnToBase();
-  if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'KeyZ') adjustZoom(0.5);
-  if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.code === 'KeyX') adjustZoom(-0.5);
-});
-window.addEventListener('keyup', (e) => {
-  keys[e.code] = false;
-  if (e.code === 'Space') firingHeld = false;
-});
-
-// Mouse Look & Shoot on PC
-canvas.addEventListener('mousedown', (e) => {
-  if (!state.started || state.paused || state.isMobile) return;
-  if (e.button === 0) {
-    firingHeld = true;
-    fireWeapon();
-  } else if (e.button === 2) {
-    toggleAim();
-  }
-});
-window.addEventListener('mouseup', (e) => {
-  if (e.button === 0) firingHeld = false;
-});
-
-window.addEventListener('mousemove', (e) => {
-  if (!state.started || state.paused || state.isMobile) return;
-  if (e.buttons === 1 || state.aiming || document.pointerLockElement === canvas) {
-    const sens = (state.aiming ? 0.0018 : 0.0032) / Math.sqrt(state.zoom);
-    drone.yaw -= e.movementX * sens;
-    drone.pitch = THREE.MathUtils.clamp(drone.pitch - e.movementY * sens, -1.25, 0.55);
-  }
-});
-
-// Mouse Wheel Zoom (only active when aiming/scope is active)
-window.addEventListener('wheel', (e) => {
-  if (!state.started || state.paused || !state.aiming) return;
-  adjustZoom(e.deltaY < 0 ? 0.45 : -0.45);
-}, { passive: true });
-
-// Touch Drag on Canvas for Gimbal Pitch / Yaw (Single-finger camera look, blocks pinch zoom)
-let lookTouchId = null;
-let lastTouchX = 0, lastTouchY = 0;
-canvas.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  if (!state.started || state.paused) return;
-  for (const t of e.changedTouches) {
-    if (lookTouchId === null) {
-      lookTouchId = t.identifier;
-      lastTouchX = t.clientX;
-      lastTouchY = t.clientY;
-    }
-  }
-}, { passive: false });
-
-canvas.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  if (!state.started || state.paused) return;
-  for (const t of e.changedTouches) {
-    if (t.identifier === lookTouchId) {
-      const dx = t.clientX - lastTouchX;
-      const dy = t.clientY - lastTouchY;
-      lastTouchX = t.clientX;
-      lastTouchY = t.clientY;
-      const sens = (state.aiming ? 0.0032 : 0.0052) / Math.sqrt(state.zoom);
-      drone.yaw -= dx * sens;
-      drone.pitch = THREE.MathUtils.clamp(drone.pitch - dy * sens, -1.25, 0.55);
-    }
-  }
-}, { passive: false });
-
-canvas.addEventListener('touchend', (e) => {
-  for (const t of e.changedTouches) {
-    if (t.identifier === lookTouchId) lookTouchId = null;
-  }
-});
-
-// Dual Virtual Joysticks
-const joyState = {
-  left: { x: 0, y: 0, id: null },
-  right: { x: 0, y: 0, id: null }
-};
-
-function bindJoystick(baseId, knobId, side) {
-  const base = document.getElementById(baseId);
-  const knob = document.getElementById(knobId);
-
-  const updateStick = (clientX, clientY) => {
-    const rect = base.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width * 0.36;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
-    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    joyState[side].x = dx / maxR;
-    joyState[side].y = dy / maxR;
-  };
-
-  const resetStick = () => {
-    joyState[side].id = null;
-    joyState[side].x = 0;
-    joyState[side].y = 0;
-    knob.style.transform = 'translate(-50%, -50%)';
-  };
-
-  base.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const t = e.changedTouches[0];
-    joyState[side].id = t.identifier;
-    updateStick(t.clientX, t.clientY);
-  }, { passive: false });
-
-  base.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyState[side].id) {
-        updateStick(t.clientX, t.clientY);
-      }
-    }
-  }, { passive: false });
-
-  base.addEventListener('touchend', (e) => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyState[side].id) resetStick();
-    }
-  });
-  base.addEventListener('touchcancel', resetStick);
-}
-bindJoystick('joy-left', 'knob-left', 'left');
-bindJoystick('joy-right', 'knob-right', 'right');
-
-// Zoom Controls (Active ONLY in Aim/Scope mode)
-const zoomSlider = document.getElementById('zoom-slider');
-const zoomReadout = document.getElementById('zoom-readout');
-
-function syncZoomUI() {
-  const maxZ = getMaxZoom();
-  zoomSlider.max = maxZ.toFixed(1);
-  state.zoom = THREE.MathUtils.clamp(state.zoom, 1.0, maxZ);
-  zoomSlider.value = state.zoom.toFixed(1);
-  zoomReadout.textContent = state.zoom.toFixed(1) + 'x';
-}
-
-function adjustZoom(delta) {
-  if (!state.aiming) return;
-  state.zoom = THREE.MathUtils.clamp(state.zoom + delta, 1.0, getMaxZoom());
-  syncZoomUI();
-}
-
-zoomSlider.addEventListener('input', () => {
-  state.zoom = parseFloat(zoomSlider.value);
-  zoomReadout.textContent = state.zoom.toFixed(1) + 'x';
-});
-document.getElementById('btn-zoom-in').addEventListener('click', () => adjustZoom(0.5));
-document.getElementById('btn-zoom-out').addEventListener('click', () => adjustZoom(-0.5));
-
-// Action Buttons
-function toggleAim() {
-  state.aiming = !state.aiming;
-  document.body.classList.toggle('scope-active', state.aiming);
-  document.getElementById('btn-aim').classList.toggle('active', state.aiming);
-  if (!state.aiming) {
-    state.zoom = 1.0;
-  }
-  syncZoomUI();
-}
-
-function toggleThermal() {
-  state.thermal = !state.thermal;
-  document.body.classList.toggle('thermal-active', state.thermal);
-  document.getElementById('btn-thermal').classList.toggle('active', state.thermal);
-
-  scene.background = state.thermal ? skyColorThermal : skyColorNormal;
-  scene.fog.color.copy(scene.background);
-  terrainMesh.material = state.thermal ? terrainMatThermal : terrainMatNormal;
-  treeMeshes.forEach(m => m.material = state.thermal ? leavesMatThermal : leavesMatNormal);
-  animals.forEach(a => {
-    a.mesh.userData.meshes.forEach(m => {
-      m.material = state.thermal ? a.mesh.userData.matThermal : a.mesh.userData.matNormal;
-    });
-  });
-}
-
-function cycleCamera() {
-  if (state.aiming) toggleAim();
-  state.camMode = (state.camMode + 1) % 2;
-  document.getElementById('btn-cam').textContent = state.camMode === 0 ? 'KAM: 3.ŞAHIS' : 'KAM: FPV';
-}
-
-function applyControlMode(isMob) {
-  state.isMobile = isMob;
-  document.body.classList.toggle('mobile-mode', isMob);
-  document.getElementById('btn-mode-toggle').textContent = isMob ? 'MOD: MOBİL' : 'MOD: PC';
-  document.getElementById('select-mobile').classList.toggle('selected', isMob);
-  document.getElementById('select-pc').classList.toggle('selected', !isMob);
-}
-
-function returnToBase() {
-  drone.pos.set(0, 14, 0);
-  drone.vel.set(0, 0, 0);
-  drone.yaw = 0;
-  drone.pitch = -0.15;
-  state.battery = 100;
-  state.signal = 100;
-  state.signalLostTimer = 0;
-  showToast('ÜSSE DÖNÜLDÜ • BATARYA %100');
-}
-
-// Instant tactile response with pointerdown for Aim, Thermal, Fire, Boost
-const btnAim = document.getElementById('btn-aim');
-btnAim.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  toggleAim();
-});
-
-const btnThermal = document.getElementById('btn-thermal');
-btnThermal.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  toggleThermal();
-});
-
-document.getElementById('btn-cam').addEventListener('click', cycleCamera);
-document.getElementById('btn-base').addEventListener('click', returnToBase);
-document.getElementById('btn-mode-toggle').addEventListener('click', () => applyControlMode(!state.isMobile));
-
-const btnFire = document.getElementById('btn-fire');
-let fireTouchId = null;
-btnFire.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  fireTouchId = e.pointerId;
-  firingHeld = true;
-  btnFire.classList.add('firing');
-  fireWeapon();
-});
-window.addEventListener('pointerup', (e) => {
-  if (e.pointerId === fireTouchId || fireTouchId === null) {
-    firingHeld = false;
-    fireTouchId = null;
-    btnFire.classList.remove('firing');
-  }
-});
-window.addEventListener('pointercancel', () => {
-  firingHeld = false;
-  fireTouchId = null;
-  btnFire.classList.remove('firing');
-});
-
-const btnBoost = document.getElementById('btn-boost');
-btnBoost.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  state.boosting = true;
-  btnBoost.classList.add('active');
-});
-window.addEventListener('pointerup', () => {
-  state.boosting = false;
-  btnBoost.classList.remove('active');
-});
-
-// Start Modal Setup
-applyControlMode(state.isMobile);
-document.getElementById('select-pc').addEventListener('click', () => applyControlMode(false));
-document.getElementById('select-mobile').addEventListener('click', () => applyControlMode(true));
-document.getElementById('btn-start-game').addEventListener('click', () => {
-  document.getElementById('start-modal').style.display = 'none';
-  state.started = true;
-  syncZoomUI();
-});
-
-// Hangar Modal
-function openHangar() {
-  state.paused = true;
-  if (state.aiming) toggleAim();
-  returnToBase();
-  renderHangar();
-  document.getElementById('hangar-modal').style.display = 'flex';
-}
-
-function renderHangar() {
-  document.getElementById('hangar-credits').textContent = state.credits + ' ₺';
-  const list = document.getElementById('upgrade-list');
-  list.innerHTML = '';
-
-  Object.entries(state.upgrades).forEach(([key, u]) => {
-    const maxed = u.lvl >= u.max;
-    const card = document.createElement('div');
-    card.className = 'upg-item';
-    card.innerHTML = `
-      <div>
-        <div class="upg-head">
-          <span class="upg-name">${u.name}</span>
-          <span class="upg-lvl">SVY ${u.lvl}/${u.max}</span>
+        <!-- Bottom Floating Question Card + Feedback Toast -->
+        <div id="question-wrapper" class="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md pointer-events-none hidden">
+            <div class="flex flex-col items-center gap-2.5">
+                <div id="toast-container" class="min-h-[34px] flex items-center justify-center w-full"></div>
+
+                <div class="glass rounded-3xl px-4 sm:px-5 py-3.5 w-full flex items-center justify-between gap-3 pointer-events-auto">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <!-- Flag Box (Bayrak Modu) -->
+                        <div id="q-flag-box" class="hidden shrink-0 w-16 h-11 rounded-xl overflow-hidden bg-zinc-800 border border-white/15 flex items-center justify-center shadow-lg">
+                            <img id="q-flag-img" src="" alt="Bayrak" class="w-full h-full object-cover" />
+                            <span id="q-flag-emoji" class="hidden text-3xl leading-none"></span>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 mb-0.5">
+                                <span id="q-player-badge" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">1. Oyuncu</span>
+                                <span id="q-label" class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">İsim Modu</span>
+                            </div>
+                            <div id="q-target-text" class="text-lg sm:text-2xl font-bold tracking-tight text-white truncate">Türkiye</div>
+                            <div id="q-subtext" class="text-[11px] text-zinc-400">Küre üzerinde bul ve tıkla</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-1.5 shrink-0">
+                        <button id="btn-hint" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300 border-amber-400/25 hover:bg-amber-500/15" title="İpucu">
+                            İpucu
+                        </button>
+                        <button id="btn-skip" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-300" title="Geç">
+                            Geç
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="upg-desc" style="margin-top:4px;">${u.desc}</div>
-      </div>
-      <button type="button" class="upg-buy-btn" ${maxed || state.credits < u.cost ? 'disabled' : ''}>
-        ${maxed ? 'MAKSİMUM SEVİYE' : `GELİŞTİR (${u.cost} ₺)`}
-      </button>
-    `;
-    card.querySelector('button').addEventListener('click', () => {
-      if (!maxed && state.credits >= u.cost) {
-        state.credits -= u.cost;
-        u.lvl++;
-        u.cost = Math.round(u.cost * 1.45);
-        syncZoomUI();
-        renderHangar();
-      }
-    });
-    list.appendChild(card);
-  });
-}
+    </div>
 
-document.getElementById('btn-hangar').addEventListener('click', openHangar);
-document.getElementById('btn-close-hangar').addEventListener('click', () => {
-  document.getElementById('hangar-modal').style.display = 'none';
-  state.paused = false;
-});
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 transition-opacity duration-400">
+        <div class="spinner mb-4"></div>
+        <div class="text-lg font-semibold tracking-tight text-white">Dünya Küresi Yükleniyor...</div>
+        <div class="text-xs text-zinc-400 mt-1">Harita verileri hazırlanıyor</div>
+    </div>
 
-function showToast(msg) {
-  const feed = document.getElementById('toast-feed');
-  const el = document.createElement('div');
-  el.className = 'toast-item';
-  el.textContent = msg;
-  feed.appendChild(el);
-  setTimeout(() => el.remove(), 2200);
-}
+    <!-- Start / Main Menu Modal -->
+    <div id="menu-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
+        <div class="glass rounded-[28px] p-6 sm:p-8 w-full max-w-lg max-h-[92dvh] overflow-y-auto no-scrollbar animate-in">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-xs font-semibold mb-3">
+                    <span>🌍</span> 3D İnteraktif Küre
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-b from-white to-zinc-400 bg-clip-text text-transparent">
+                    Dünya Bulmaca Pro
+                </h1>
+                <p class="text-xs sm:text-sm text-zinc-400 mt-1.5">
+                    Kürüyü çevir, ülkeleri veya bayrakları keşfet ve yarış!
+                </p>
+            </div>
 
-/* =========================================================
-   7. MAIN SIMULATION LOOP
-   ========================================================= */
-const clock = new THREE.Clock();
-const raycaster = new THREE.Raycaster();
+            <!-- 1. Game Mode -->
+            <div class="mb-5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Oyun Modu</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button data-mode="name" class="mode-btn glass-btn active rounded-2xl p-3.5 text-left flex items-center gap-3">
+                        <span class="text-2xl">🏷️</span>
+                        <div>
+                            <div class="text-sm font-bold">İsim Modu</div>
+                            <div class="text-[11px] text-zinc-400">Ülke adından bul</div>
+                        </div>
+                    </button>
+                    <button data-mode="flag" class="mode-btn glass-btn rounded-2xl p-3.5 text-left flex items-center gap-3">
+                        <span class="text-2xl">🚩</span>
+                        <div>
+                            <div class="text-sm font-bold">Bayrak Modu</div>
+                            <div class="text-[11px] text-zinc-400">Bayraktan bul</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
 
-function updateDrone(dt) {
-  let moveForward = 0;
-  let moveStrafe = 0;
-  let moveUp = 0;
-  let yawInput = 0;
+            <!-- 2. Continent / Region Filter -->
+            <div class="mb-5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Bölge / Kıta</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button data-region="ALL" class="region-btn glass-btn active rounded-xl py-2.5 px-3 text-xs font-semibold">🌐 Tüm Dünya</button>
+                    <button data-region="EU" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🇪🇺 Avrupa</button>
+                    <button data-region="AS" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌏 Asya</button>
+                    <button data-region="AF" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌍 Afrika</button>
+                    <button data-region="AM" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌎 Amerika</button>
+                    <button data-region="OC" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🦘 Okyanusya</button>
+                </div>
+            </div>
 
-  if (keys['KeyW']) moveForward += 1;
-  if (keys['KeyS']) moveForward -= 1;
-  if (keys['KeyD']) moveStrafe += 1;
-  if (keys['KeyA']) moveStrafe -= 1;
-  if (keys['KeyE'] || keys['ArrowUp']) moveUp += 1;
-  if (keys['KeyQ'] || keys['ArrowDown']) moveUp -= 1;
-  if (keys['ArrowLeft']) yawInput += 1;
-  if (keys['ArrowRight']) yawInput -= 1;
+            <!-- 3. Players Mode -->
+            <div class="mb-6">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Oyuncu Modu</div>
+                <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+                    <button data-players="1" class="player-btn glass-btn active rounded-2xl p-3 text-center">
+                        <div class="text-sm font-bold">👤 Tek Oyunculu</div>
+                        <div class="text-[11px] text-zinc-400">Seri & Süre</div>
+                    </button>
+                    <button data-players="2" class="player-btn glass-btn rounded-2xl p-3 text-center">
+                        <div class="text-sm font-bold">👥 İki Oyunculu</div>
+                        <div class="text-[11px] text-zinc-400">Sıra Tabanlı Düello</div>
+                    </button>
+                </div>
 
-  if (state.isMobile) {
-    moveForward -= joyState.left.y;
-    moveStrafe += joyState.left.x;
-    moveUp -= joyState.right.y;
-    yawInput -= joyState.right.x * 1.25;
-  }
+                <!-- 2-Player Name Inputs -->
+                <div id="player-names-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5 animate-in">
+                    <div class="glass-btn rounded-xl px-3 py-2 flex items-center gap-2 focus-within:border-emerald-400/60 focus-within:bg-emerald-500/10">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                        <input id="input-p1-name" type="text" maxlength="16" placeholder="1. Oyuncu Adı" class="w-full bg-transparent text-xs sm:text-sm font-medium text-white placeholder-zinc-400 outline-none select-text" />
+                    </div>
+                    <div class="glass-btn rounded-xl px-3 py-2 flex items-center gap-2 focus-within:border-sky-400/60 focus-within:bg-sky-500/10">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+                        <input id="input-p2-name" type="text" maxlength="16" placeholder="2. Oyuncu Adı" class="w-full bg-transparent text-xs sm:text-sm font-medium text-white placeholder-zinc-400 outline-none select-text" />
+                    </div>
+                </div>
 
-  const turnSpeed = (state.aiming ? 0.9 : 1.75) / Math.sqrt(state.zoom);
-  drone.yaw += yawInput * turnSpeed * dt;
+                <!-- 180 Degree Full-Stage Toggle -->
+                <label id="rotate-option-wrap" class="hidden flex items-center justify-between glass-btn rounded-xl px-3.5 py-2.5 cursor-pointer">
+                    <div>
+                        <div class="text-xs font-semibold text-white">180° Dönen Ekran</div>
+                        <div class="text-[10px] text-zinc-400">2. oyuncu sırasında küre ve arayüz birlikte döner</div>
+                    </div>
+                    <input type="checkbox" id="chk-rotate-2p" checked class="w-4 h-4 accent-emerald-500 rounded" />
+                </label>
+            </div>
 
-  const isTurbo = state.boosting || keys['ShiftLeft'] || keys['ShiftRight'];
-  const speed = getDroneSpeed() * (isTurbo ? 1.65 : 1.0);
+            <button id="btn-start" class="w-full py-3.5 rounded-2xl font-bold text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98]">
+                Oyuna Başla
+            </button>
+        </div>
+    </div>
 
-  const forwardVec = new THREE.Vector3(-Math.sin(drone.yaw), 0, -Math.cos(drone.yaw));
-  const rightVec = new THREE.Vector3(Math.cos(drone.yaw), 0, -Math.sin(drone.yaw));
+    <!-- End-of-Game Summary Modal -->
+    <div id="summary-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md hidden">
+        <div class="glass rounded-[28px] p-6 sm:p-8 w-full max-w-md text-center animate-in">
+            <div id="sum-emoji" class="text-5xl mb-3">🏆</div>
+            <h2 id="sum-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-1">Tebrikler!</h2>
+            <p id="sum-subtitle" class="text-xs sm:text-sm text-zinc-400 mb-6">Turu tamamladın</p>
 
-  const targetVel = new THREE.Vector3()
-    .addScaledVector(forwardVec, moveForward * speed)
-    .addScaledVector(rightVec, moveStrafe * speed);
-  targetVel.y = moveUp * (speed * 0.72);
+            <div id="sum-stats-grid" class="grid grid-cols-2 gap-3 mb-6"></div>
 
-  drone.vel.lerp(targetVel, Math.min(1, dt * 6.5));
-  drone.pos.addScaledVector(drone.vel, dt);
+            <div class="flex gap-2.5">
+                <button id="btn-sum-menu" class="glass-btn flex-1 py-3 rounded-2xl font-semibold text-sm text-white">Ana Menü</button>
+                <button id="btn-sum-replay" class="flex-1 py-3 rounded-2xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 transition-all">Tekrar Oyna</button>
+            </div>
+        </div>
+    </div>
 
-  drone.pos.x = THREE.MathUtils.clamp(drone.pos.x, -820, 820);
-  drone.pos.z = THREE.MathUtils.clamp(drone.pos.z, -820, 820);
+    <script>
+        /**************************************************************
+         * 1. COUNTRY DATABASE (ISO Numeric -> TR Name, ISO2, Region)
+         **************************************************************/
+        const COUNTRY_DB = {
+            // Avrupa (EU)
+            "008": { name: "Arnavutluk", iso2: "al", cont: "EU" },
+            "040": { name: "Avusturya", iso2: "at", cont: "EU" },
+            "112": { name: "Belarus", iso2: "by", cont: "EU" },
+            "056": { name: "Belçika", iso2: "be", cont: "EU" },
+            "070": { name: "Bosna-Hersek", iso2: "ba", cont: "EU" },
+            "100": { name: "Bulgaristan", iso2: "bg", cont: "EU" },
+            "191": { name: "Hırvatistan", iso2: "hr", cont: "EU" },
+            "203": { name: "Çekya", iso2: "cz", cont: "EU" },
+            "208": { name: "Danimarka", iso2: "dk", cont: "EU" },
+            "233": { name: "Estonya", iso2: "ee", cont: "EU" },
+            "246": { name: "Finlandiya", iso2: "fi", cont: "EU" },
+            "250": { name: "Fransa", iso2: "fr", cont: "EU" },
+            "276": { name: "Almanya", iso2: "de", cont: "EU" },
+            "300": { name: "Yunanistan", iso2: "gr", cont: "EU" },
+            "348": { name: "Macaristan", iso2: "hu", cont: "EU" },
+            "352": { name: "İzlanda", iso2: "is", cont: "EU" },
+            "372": { name: "İrlanda", iso2: "ie", cont: "EU" },
+            "380": { name: "İtalya", iso2: "it", cont: "EU" },
+            "428": { name: "Letonya", iso2: "lv", cont: "EU" },
+            "440": { name: "Litvanya", iso2: "lt", cont: "EU" },
+            "442": { name: "Lüksemburg", iso2: "lu", cont: "EU" },
+            "498": { name: "Moldova", iso2: "md", cont: "EU" },
+            "499": { name: "Karadağ", iso2: "me", cont: "EU" },
+            "528": { name: "Hollanda", iso2: "nl", cont: "EU" },
+            "807": { name: "Kuzey Makedonya", iso2: "mk", cont: "EU" },
+            "578": { name: "Norveç", iso2: "no", cont: "EU" },
+            "616": { name: "Polonya", iso2: "pl", cont: "EU" },
+            "620": { name: "Portekiz", iso2: "pt", cont: "EU" },
+            "642": { name: "Romanya", iso2: "ro", cont: "EU" },
+            "643": { name: "Rusya", iso2: "ru", cont: "EU" },
+            "688": { name: "Sırbistan", iso2: "rs", cont: "EU" },
+            "703": { name: "Slovakya", iso2: "sk", cont: "EU" },
+            "705": { name: "Slovenya", iso2: "si", cont: "EU" },
+            "724": { name: "İspanya", iso2: "es", cont: "EU" },
+            "752": { name: "İsveç", iso2: "se", cont: "EU" },
+            "756": { name: "İsviçre", iso2: "ch", cont: "EU" },
+            "804": { name: "Ukrayna", iso2: "ua", cont: "EU" },
+            "826": { name: "Birleşik Krallık", iso2: "gb", cont: "EU" },
 
-  const groundY = getTerrainHeight(drone.pos.x, drone.pos.z);
-  const minAltitude = groundY + 2.2;
-  if (drone.pos.y < minAltitude) {
-    drone.pos.y = minAltitude;
-    if (drone.vel.y < 0) drone.vel.y = 0;
-  }
-  drone.pos.y = Math.min(drone.pos.y, 240);
+            // Asya (AS)
+            "004": { name: "Afganistan", iso2: "af", cont: "AS" },
+            "051": { name: "Ermenistan", iso2: "am", cont: "AS" },
+            "031": { name: "Azerbaycan", iso2: "az", cont: "AS" },
+            "050": { name: "Bangladeş", iso2: "bd", cont: "AS" },
+            "116": { name: "Kamboçya", iso2: "kh", cont: "AS" },
+            "156": { name: "Çin", iso2: "cn", cont: "AS" },
+            "196": { name: "Kıbrıs", iso2: "cy", cont: "AS" },
+            "268": { name: "Gürcistan", iso2: "ge", cont: "AS" },
+            "356": { name: "Hindistan", iso2: "in", cont: "AS" },
+            "360": { name: "Endonezya", iso2: "id", cont: "AS" },
+            "364": { name: "İran", iso2: "ir", cont: "AS" },
+            "368": { name: "Irak", iso2: "iq", cont: "AS" },
+            "376": { name: "İsrail", iso2: "il", cont: "AS" },
+            "392": { name: "Japonya", iso2: "jp", cont: "AS" },
+            "400": { name: "Ürdün", iso2: "jo", cont: "AS" },
+            "398": { name: "Kazakistan", iso2: "kz", cont: "AS" },
+            "414": { name: "Kuveyt", iso2: "kw", cont: "AS" },
+            "417": { name: "Kırgızistan", iso2: "kg", cont: "AS" },
+            "418": { name: "Laos", iso2: "la", cont: "AS" },
+            "422": { name: "Lübnan", iso2: "lb", cont: "AS" },
+            "458": { name: "Malezya", iso2: "my", cont: "AS" },
+            "496": { name: "Moğolistan", iso2: "mn", cont: "AS" },
+            "104": { name: "Myanmar", iso2: "mm", cont: "AS" },
+            "524": { name: "Nepal", iso2: "np", cont: "AS" },
+            "408": { name: "Kuzey Kore", iso2: "kp", cont: "AS" },
+            "512": { name: "Umman", iso2: "om", cont: "AS" },
+            "586": { name: "Pakistan", iso2: "pk", cont: "AS" },
+            "608": { name: "Filipinler", iso2: "ph", cont: "AS" },
+            "634": { name: "Katar", iso2: "qa", cont: "AS" },
+            "682": { name: "Suudi Arabistan", iso2: "sa", cont: "AS" },
+            "410": { name: "Güney Kore", iso2: "kr", cont: "AS" },
+            "144": { name: "Sri Lanka", iso2: "lk", cont: "AS" },
+            "760": { name: "Suriye", iso2: "sy", cont: "AS" },
+            "158": { name: "Tayvan", iso2: "tw", cont: "AS" },
+            "762": { name: "Tacikistan", iso2: "tj", cont: "AS" },
+            "764": { name: "Tayland", iso2: "th", cont: "AS" },
+            "792": { name: "Türkiye", iso2: "tr", cont: "AS" },
+            "795": { name: "Türkmenistan", iso2: "tm", cont: "AS" },
+            "784": { name: "Birleşik Arap Emirlikleri", iso2: "ae", cont: "AS" },
+            "860": { name: "Özbekistan", iso2: "uz", cont: "AS" },
+            "704": { name: "Vietnam", iso2: "vn", cont: "AS" },
+            "887": { name: "Yemen", iso2: "ye", cont: "AS" },
 
-  droneGroup.position.copy(drone.pos);
-  droneGroup.rotation.y = drone.yaw;
-  droneGroup.rotation.x = THREE.MathUtils.lerp(droneGroup.rotation.x, -moveForward * 0.16, dt * 8);
-  droneGroup.rotation.z = THREE.MathUtils.lerp(droneGroup.rotation.z, -moveStrafe * 0.16, dt * 8);
-  rotors.forEach((r, i) => r.rotation.y += (i % 2 === 0 ? 1 : -1) * dt * (isTurbo ? 55 : 34));
+            // Afrika (AF)
+            "012": { name: "Cezayir", iso2: "dz", cont: "AF" },
+            "024": { name: "Angola", iso2: "ao", cont: "AF" },
+            "204": { name: "Benin", iso2: "bj", cont: "AF" },
+            "072": { name: "Botsvana", iso2: "bw", cont: "AF" },
+            "854": { name: "Burkina Faso", iso2: "bf", cont: "AF" },
+            "120": { name: "Kamerun", iso2: "cm", cont: "AF" },
+            "140": { name: "Orta Afrika Cum.", iso2: "cf", cont: "AF" },
+            "148": { name: "Çad", iso2: "td", cont: "AF" },
+            "178": { name: "Kongo", iso2: "cg", cont: "AF" },
+            "180": { name: "Kongo DC", iso2: "cd", cont: "AF" },
+            "384": { name: "Fildişi Sahili", iso2: "ci", cont: "AF" },
+            "818": { name: "Mısır", iso2: "eg", cont: "AF" },
+            "231": { name: "Etiyopya", iso2: "et", cont: "AF" },
+            "266": { name: "Gabon", iso2: "ga", cont: "AF" },
+            "288": { name: "Gana", iso2: "gh", cont: "AF" },
+            "324": { name: "Gine", iso2: "gn", cont: "AF" },
+            "404": { name: "Kenya", iso2: "ke", cont: "AF" },
+            "434": { name: "Libya", iso2: "ly", cont: "AF" },
+            "450": { name: "Madagaskar", iso2: "mg", cont: "AF" },
+            "466": { name: "Mali", iso2: "ml", cont: "AF" },
+            "478": { name: "Moritanya", iso2: "mr", cont: "AF" },
+            "504": { name: "Fas", iso2: "ma", cont: "AF" },
+            "508": { name: "Mozambik", iso2: "mz", cont: "AF" },
+            "516": { name: "Namibya", iso2: "na", cont: "AF" },
+            "562": { name: "Nijer", iso2: "ne", cont: "AF" },
+            "566": { name: "Nijerya", iso2: "ng", cont: "AF" },
+            "686": { name: "Senegal", iso2: "sn", cont: "AF" },
+            "706": { name: "Somali", iso2: "so", cont: "AF" },
+            "710": { name: "Güney Afrika", iso2: "za", cont: "AF" },
+            "728": { name: "Güney Sudan", iso2: "ss", cont: "AF" },
+            "729": { name: "Sudan", iso2: "sd", cont: "AF" },
+            "834": { name: "Tanzanya", iso2: "tz", cont: "AF" },
+            "788": { name: "Tunus", iso2: "tn", cont: "AF" },
+            "800": { name: "Uganda", iso2: "ug", cont: "AF" },
+            "894": { name: "Zambiya", iso2: "zm", cont: "AF" },
+            "716": { name: "Zimbabve", iso2: "zw", cont: "AF" },
 
-  const distToBase = Math.hypot(drone.pos.x, drone.pos.z);
-  const altAboveGround = drone.pos.y - groundY;
-  if (distToBase < 13 && altAboveGround < 6) {
-    state.battery = Math.min(100, state.battery + dt * 22);
-  } else {
-    const drain = getBatteryDrainRate() * (isTurbo ? 2.1 : 1.0);
-    state.battery = Math.max(0, state.battery - drain * dt);
-    if (state.battery <= 0) {
-      showToast('BATARYA TÜKENDİ! ACİL ÜSSE ÇEKİLDİ');
-      returnToBase();
-    }
-  }
+            // Amerika (AM)
+            "124": { name: "Kanada", iso2: "ca", cont: "AM" },
+            "840": { name: "ABD", iso2: "us", cont: "AM" },
+            "484": { name: "Meksika", iso2: "mx", cont: "AM" },
+            "304": { name: "Grönland", iso2: "gl", cont: "AM" },
+            "192": { name: "Küba", iso2: "cu", cont: "AM" },
+            "320": { name: "Guatemala", iso2: "gt", cont: "AM" },
+            "340": { name: "Honduras", iso2: "hn", cont: "AM" },
+            "558": { name: "Nikaragua", iso2: "ni", cont: "AM" },
+            "188": { name: "Kosta Rika", iso2: "cr", cont: "AM" },
+            "591": { name: "Panama", iso2: "pa", cont: "AM" },
+            "170": { name: "Kolombiya", iso2: "co", cont: "AM" },
+            "862": { name: "Venezuela", iso2: "ve", cont: "AM" },
+            "218": { name: "Ekvador", iso2: "ec", cont: "AM" },
+            "604": { name: "Peru", iso2: "pe", cont: "AM" },
+            "076": { name: "Brezilya", iso2: "br", cont: "AM" },
+            "068": { name: "Bolivya", iso2: "bo", cont: "AM" },
+            "600": { name: "Paraguay", iso2: "py", cont: "AM" },
+            "152": { name: "Şili", iso2: "cl", cont: "AM" },
+            "032": { name: "Arjantin", iso2: "ar", cont: "AM" },
+            "858": { name: "Uruguay", iso2: "uy", cont: "AM" },
 
-  const maxRange = getMaxSignalRange();
-  let sig = 100 * (1 - Math.max(0, distToBase - 60) / maxRange);
+            // Okyanusya (OC)
+            "036": { name: "Avustralya", iso2: "au", cont: "OC" },
+            "554": { name: "Yeni Zelanda", iso2: "nz", cont: "OC" },
+            "598": { name: "Papua Yeni Gine", iso2: "pg", cont: "OC" },
+            "242": { name: "Fiji", iso2: "fj", cont: "OC" }
+        };
 
-  const midX = (drone.pos.x + 14) * 0.5;
-  const midZ = (drone.pos.z - 10) * 0.5;
-  const midTerrain = getTerrainHeight(midX, midZ);
-  const midLineY = (drone.pos.y + 24) * 0.5;
-  if (midTerrain > midLineY) {
-    sig -= Math.min(45, (midTerrain - midLineY) * 1.4);
-  }
-  state.signal = THREE.MathUtils.clamp(sig, 0, 100);
+        const REGION_NAMES = {
+            ALL: "Tüm Dünya", EU: "Avrupa", AS: "Asya", AF: "Afrika", AM: "Amerika", OC: "Okyanusya"
+        };
 
-  const staticEl = document.getElementById('static-overlay');
-  const warnEl = document.getElementById('warning-banner');
-  if (state.signal < 32) {
-    staticEl.style.opacity = ((32 - state.signal) / 32 * 0.78).toFixed(2);
-    warnEl.style.display = 'block';
-    warnEl.textContent = state.signal <= 4
-      ? '🚨 SİNYAL KESİLDİ! OTOMATİK DÖNÜŞ AKTİF!'
-      : `⚠️ SİNYAL ZAYIF (%${Math.round(state.signal)})! YÜKSELİN VEYA ÜSSE DÖNÜN`;
-  } else {
-    staticEl.style.opacity = '0';
-    warnEl.style.display = 'none';
-  }
+        const REGION_VIEWS = {
+            ALL: { rotate: [-25, -22, 0], scaleMult: 1.0 },
+            EU:  { rotate: [-15, -52, 0], scaleMult: 2.35 },
+            AS:  { rotate: [-88, -32, 0], scaleMult: 1.45 },
+            AF:  { rotate: [-20, -2, 0],  scaleMult: 1.55 },
+            AM:  { rotate: [78, -8, 0],   scaleMult: 1.15 },
+            OC:  { rotate: [-140, 24, 0], scaleMult: 1.9 }
+        };
 
-  if (state.signal <= 2) {
-    state.signalLostTimer += dt;
-    if (state.signalLostTimer > 2.2) {
-      showToast('SİNYAL KOPTU! GÜVENLİ DÖNÜŞ YAPILDI');
-      returnToBase();
-    }
-  } else {
-    state.signalLostTimer = 0;
-  }
+        function isoToFlagEmoji(iso2) {
+            if (!iso2 || iso2.length !== 2) return '🏳️';
+            return iso2.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+        }
 
-  document.getElementById('val-bat').textContent = Math.round(state.battery) + '%';
-  document.getElementById('bar-bat').style.width = state.battery + '%';
-  document.getElementById('bar-bat').style.background = state.battery < 25 ? 'var(--hud-red)' : 'var(--hud-green)';
+        /**************************************************************
+         * 2. WEB AUDIO SYNTH
+         **************************************************************/
+        class SoundFX {
+            constructor() { this.ctx = null; this.muted = false; }
+            init() {
+                if (!this.ctx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) this.ctx = new AC();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            tone(freq, start, dur, type = 'sine', vol = 0.09) {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, start);
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(start);
+                osc.stop(start + dur + 0.02);
+            }
+            playCorrect() {
+                this.init();
+                if (!this.ctx || this.muted) return;
+                const t = this.ctx.currentTime;
+                this.tone(523.25, t, 0.25, 'sine', 0.1);
+                this.tone(659.25, t + 0.07, 0.25, 'sine', 0.1);
+                this.tone(783.99, t + 0.14, 0.35, 'sine', 0.11);
+            }
+            playWrong() {
+                this.init();
+                if (!this.ctx || this.muted) return;
+                const t = this.ctx.currentTime;
+                this.tone(210, t, 0.22, 'triangle', 0.12);
+                this.tone(155, t + 0.08, 0.24, 'triangle', 0.1);
+            }
+            playClick() {
+                this.init();
+                if (!this.ctx || this.muted) return;
+                this.tone(480, this.ctx.currentTime, 0.08, 'sine', 0.05);
+            }
+            playTurn() {
+                this.init();
+                if (!this.ctx || this.muted) return;
+                const t = this.ctx.currentTime;
+                this.tone(440, t, 0.14, 'sine', 0.07);
+                this.tone(587.33, t + 0.08, 0.22, 'sine', 0.08);
+            }
+        }
+        const sfx = new SoundFX();
 
-  document.getElementById('val-sig').textContent = Math.round(state.signal) + '%';
-  document.getElementById('bar-sig').style.width = state.signal + '%';
-  document.getElementById('bar-sig').style.background = state.signal < 32 ? 'var(--hud-red)' : 'var(--hud-green)';
+        /**************************************************************
+         * 3. STATE & DOM REFERENCES
+         **************************************************************/
+        const state = {
+            mode: 'name',
+            region: 'ALL',
+            players: 1,
+            rotate2P: true,
+            isPlaying: false,
 
-  document.getElementById('val-alt').textContent = Math.round(altAboveGround) + 'm';
-  document.getElementById('val-dist').textContent = Math.round(distToBase) + 'm';
-  document.getElementById('val-credits').textContent = state.credits + ' ₺';
-}
+            features: [],
+            pool: [],
+            currentTarget: null,
+            wrongAttempts: 0,
+            hintActive: false,
+            answeredCorrectIds: new Set(),
+            flashWrongId: null,
+            flashWrongUntil: 0,
+            hoveredId: null,
 
-function updateCamera() {
-  const targetFov = state.aiming ? (60 / state.zoom) : 62;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.25);
-    camera.updateProjectionMatrix();
-  }
+            score: 0,
+            streak: 0,
+            bestStreak: 0,
+            correctCount: 0,
+            wrongCount: 0,
+            totalQuestions: 15,
+            questionIndex: 0,
+            startTime: 0,
+            timerInterval: null,
 
-  const lookEuler = new THREE.Euler(drone.pitch, drone.yaw, 0, 'YXZ');
-  const lookDir = new THREE.Vector3(0, 0, -1).applyEuler(lookEuler);
+            activePlayer: 0,
+            playerNames: ['Oyuncu 1', 'Oyuncu 2'],
+            pStats: [
+                { score: 0, correct: 0, wrong: 0 },
+                { score: 0, correct: 0, wrong: 0 }
+            ]
+        };
 
-  if (state.aiming || state.camMode === 1) {
-    droneGroup.visible = false;
-    camera.position.copy(drone.pos).add(new THREE.Vector3(0, -0.15, 0));
-    camera.quaternion.setFromEuler(lookEuler);
-  } else {
-    droneGroup.visible = true;
-    const backOffset = new THREE.Vector3(0, 2.2, 6.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), drone.yaw);
-    const camPos = drone.pos.clone().add(backOffset);
-    const camGround = getTerrainHeight(camPos.x, camPos.z) + 1.4;
-    if (camPos.y < camGround) camPos.y = camGround;
+        const ui = {
+            gameRotator: document.getElementById('game-rotator'),
+            globeContainer: document.getElementById('globe-container'),
+            loading: document.getElementById('loading-overlay'),
+            topBar: document.getElementById('top-bar'),
+            hudStats: document.getElementById('hud-stats'),
+            qWrapper: document.getElementById('question-wrapper'),
+            qPlayerBadge: document.getElementById('q-player-badge'),
+            qLabel: document.getElementById('q-label'),
+            qTargetText: document.getElementById('q-target-text'),
+            qSubtext: document.getElementById('q-subtext'),
+            qFlagBox: document.getElementById('q-flag-box'),
+            qFlagImg: document.getElementById('q-flag-img'),
+            qFlagEmoji: document.getElementById('q-flag-emoji'),
+            toastContainer: document.getElementById('toast-container'),
+            menuModal: document.getElementById('menu-modal'),
+            summaryModal: document.getElementById('summary-modal'),
+            playerNamesWrap: document.getElementById('player-names-wrap'),
+            inputP1Name: document.getElementById('input-p1-name'),
+            inputP2Name: document.getElementById('input-p2-name'),
+            rotateOptWrap: document.getElementById('rotate-option-wrap'),
+            chkRotate2P: document.getElementById('chk-rotate-2p')
+        };
 
-    camera.position.copy(camPos);
-    const lookTarget = drone.pos.clone().addScaledVector(lookDir, 35);
-    camera.lookAt(lookTarget);
-  }
+        // Load saved player names from localStorage
+        try {
+            const savedP1 = localStorage.getItem('db_p1_name');
+            const savedP2 = localStorage.getItem('db_p2_name');
+            if (savedP1) ui.inputP1Name.value = savedP1;
+            if (savedP2) ui.inputP2Name.value = savedP2;
+        } catch (_) {}
 
-  if (state.aiming) {
-    raycaster.set(camera.position, lookDir);
-    const hits = raycaster.intersectObject(terrainMesh);
-    const distStr = hits.length > 0 ? Math.round(hits[0].distance) + ' m' : '--- m';
-    document.getElementById('scope-telemetry').textContent = `MESAFE: ${distStr} | ZOOM: ${state.zoom.toFixed(1)}x`;
-  }
-}
+        function getPlayerName(idx) {
+            return state.playerNames[idx] || (idx === 0 ? 'Oyuncu 1' : 'Oyuncu 2');
+        }
 
-function updateAnimalsAndProjectiles(dt) {
-  for (const a of animals) {
-    a.turnTimer -= dt;
-    if (a.turnTimer <= 0) {
-      a.heading += (Math.random() - 0.5) * 2.2;
-      a.turnTimer = 1.5 + Math.random() * 3.5;
-    }
+        /**************************************************************
+         * 5. POINTER EVENTS (180° Aware Drag & Hit-Testing)
+         **************************************************************/
+        function isRotated() {
+            return ui.gameRotator.classList.contains('rotated-180');
+        }
 
-    const distToDrone = a.mesh.position.distanceTo(drone.pos);
-    const spd = distToDrone < 26 ? a.spec.speed * 1.65 : a.spec.speed * 0.55;
-    if (distToDrone < 26) {
-      a.heading = Math.atan2(-(a.mesh.position.x - drone.pos.x), -(a.mesh.position.z - drone.pos.z));
-    }
+        function getCanvasPoint(e) {
+            const rect = ui.globeContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            return isRotated() ? [width - x, height - y] : [x, y];
+        }
 
-    a.mesh.position.x += -Math.sin(a.heading) * spd * dt;
-    a.mesh.position.z += -Math.cos(a.heading) * spd * dt;
+        function findCountryAt(x, y) {
+            const coords = projection.invert([x, y]);
+            if (!coords) return null;
+            for (let i = state.features.length - 1; i >= 0; i--) {
+                const f = state.features[i];
+                if (d3.geoContains(f, coords)) return f;
+            }
+            return null;
+        }
 
-    if (Math.hypot(a.mesh.position.x, a.mesh.position.z) > 650) {
-      a.heading += Math.PI;
-    }
+        canvas.addEventListener('pointerdown', (e) => {
+            if (transitionAnim) { cancelAnimationFrame(transitionAnim); transitionAnim = null; }
+            if (inertiaId) { cancelAnimationFrame(inertiaId); inertiaId = null; }
+            isDragging = true;
+            dragMoved = false;
+            lastPos = [e.clientX, e.clientY];
+            velocity = [0, 0];
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        });
 
-    const gy = getTerrainHeight(a.mesh.position.x, a.mesh.position.z);
-    a.mesh.position.y = gy;
-    a.mesh.rotation.y = a.heading;
-  }
+        canvas.addEventListener('pointermove', (e) => {
+            if (isDragging) {
+                const rawDx = e.clientX - lastPos[0];
+                const rawDy = e.clientY - lastPos[1];
+                if (Math.hypot(rawDx, rawDy) > 3) dragMoved = true;
 
-  if (state.fireCooldown > 0) state.fireCooldown -= dt;
-  if (firingHeld && state.fireCooldown <= 0) fireWeapon();
+                // Invert drag deltas when rotated 180° so Player 2 drags naturally
+                const dx = isRotated() ? -rawDx : rawDx;
+                const dy = isRotated() ? -rawDy : rawDy;
 
-  for (let i = projectiles.length - 1; i >= 0; i--) {
-    const p = projectiles[i];
-    p.life -= dt;
-    p.mesh.position.addScaledVector(p.vel, dt);
+                const sens = 0.35 * (baseScale / Math.max(currentScale, 1));
+                currentRotate[0] += dx * sens;
+                currentRotate[1] = Math.max(-85, Math.min(85, currentRotate[1] - dy * sens));
+                projection.rotate(currentRotate);
+                renderGlobe();
 
-    let hit = false;
-    for (let j = animals.length - 1; j >= 0; j--) {
-      const a = animals[j];
-      const targetCenter = a.mesh.position.clone().add(new THREE.Vector3(0, 0.7 * a.spec.size, 0));
-      if (p.mesh.position.distanceTo(targetCenter) <= a.spec.hitRadius + p.bonusRadius) {
-        spawnBurst(targetCenter, 0xffb84d);
-        state.credits += a.spec.reward;
-        showToast(`🎯 ${a.spec.type} AVLANDI! +${a.spec.reward} ₺`);
-        scene.remove(a.mesh);
-        animals.splice(j, 1);
-        spawnAnimal(false);
-        hit = true;
-        break;
-      }
-    }
+                velocity = [dx * sens, -dy * sens];
+                lastPos = [e.clientX, e.clientY];
+            } else if (state.isPlaying && e.pointerType === 'mouse') {
+                const [x, y] = getCanvasPoint(e);
+                const hit = findCountryAt(x, y);
+                const newId = hit ? hit.id : null;
+                if (newId !== state.hoveredId) {
+                    state.hoveredId = newId;
+                    renderGlobe();
+                }
+            }
+        });
 
-    const groundH = getTerrainHeight(p.mesh.position.x, p.mesh.position.z);
-    if (hit || p.life <= 0 || p.mesh.position.y <= groundH) {
-      if (!hit && p.mesh.position.y <= groundH) spawnBurst(p.mesh.position, 0x38f28c);
-      scene.remove(p.mesh);
-      projectiles.splice(i, 1);
-    }
-  }
+        canvas.addEventListener('pointerup', (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
 
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const pt = particles[i];
-    pt.life -= dt;
-    pt.vel.y -= 18 * dt;
-    pt.mesh.position.addScaledVector(pt.vel, dt);
-    pt.mesh.scale.setScalar(Math.max(0.01, pt.life));
-    if (pt.life <= 0) {
-      scene.remove(pt.mesh);
-      particles.splice(i, 1);
-    }
-  }
-}
+            if (!dragMoved && state.isPlaying) {
+                const [x, y] = getCanvasPoint(e);
+                const hit = findCountryAt(x, y);
+                if (hit) handleCountryClick(hit);
+            } else if (Math.hypot(velocity[0], velocity[1]) > 0.25) {
+                const decay = () => {
+                    velocity[0] *= 0.92;
+                    velocity[1] *= 0.92;
+                    currentRotate[0] += velocity[0];
+                    currentRotate[1] = Math.max(-85, Math.min(85, currentRotate[1] + velocity[1]));
+                    projection.rotate(currentRotate);
+                    renderGlobe();
+                    if (Math.hypot(velocity[0], velocity[1]) > 0.08) inertiaId = requestAnimationFrame(decay);
+                    else inertiaId = null;
+                };
+                inertiaId = requestAnimationFrame(decay);
+            }
+        });
 
-let previewAngle = 0;
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.15 : 0.87;
+            currentScale = Math.max(baseScale * 0.75, Math.min(baseScale * 6.5, currentScale * factor));
+            projection.scale(currentScale);
+            renderGlobe();
+        }, { passive: false });
 
-  if (!state.started) {
-    previewAngle += dt * 0.18;
-    camera.position.set(Math.cos(previewAngle) * 75, 44, Math.sin(previewAngle) * 75);
-    camera.lookAt(0, 14, 0);
-    rotors.forEach((r, i) => r.rotation.y += (i % 2 === 0 ? 1 : -1) * dt * 25);
-    renderer.render(scene, camera);
-    return;
-  }
+        /**************************************************************
+         * 6. GAME LOGIC & UI
+         **************************************************************/
+        function showToast(msg, type = 'info') {
+            const colors = {
+                success: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
+                error: 'bg-red-500/20 border-red-400/40 text-red-200',
+                info: 'bg-sky-500/20 border-sky-400/40 text-sky-200',
+                warn: 'bg-amber-500/20 border-amber-400/40 text-amber-200'
+            };
+            ui.toastContainer.innerHTML = `<div class="glass ${colors[type] || colors.info} px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold animate-in shadow-lg">${msg}</div>`;
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => { ui.toastContainer.innerHTML = ''; }, 2400);
+        }
 
-  if (!state.paused) {
-    updateDrone(dt);
-    updateCamera();
-    updateAnimalsAndProjectiles(dt);
-  }
+        function updateHUD() {
+            if (state.players === 1) {
+                const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+                const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                const ss = String(elapsed % 60).padStart(2, '0');
+                ui.hudStats.innerHTML = `
+                    <div class="flex items-center gap-1.5"><span class="text-zinc-400">Skor</span><span class="font-bold text-emerald-400">${state.score}</span></div>
+                    <div class="w-px h-3.5 bg-white/15"></div>
+                    <div class="flex items-center gap-1.5"><span class="text-zinc-400">Seri</span><span class="font-bold text-amber-400">🔥${state.streak}</span></div>
+                    <div class="w-px h-3.5 bg-white/15 hidden sm:block"></div>
+                    <div class="hidden sm:flex items-center gap-1.5"><span class="text-zinc-400">Soru</span><span class="font-bold">${state.questionIndex}/${state.totalQuestions}</span></div>
+                    <div class="w-px h-3.5 bg-white/15"></div>
+                    <div class="font-mono text-zinc-200">${mm}:${ss}</div>
+                `;
+            } else {
+                const p0Active = state.activePlayer === 0;
+                const p1Label = getPlayerName(0);
+                const p2Label = getPlayerName(1);
+                ui.hudStats.innerHTML = `
+                    <div class="flex items-center gap-1 max-w-[95px] ${p0Active ? 'text-emerald-400 font-bold' : 'text-zinc-400'}"><span class="truncate">${p1Label}:</span><span>${state.pStats[0].score}</span></div>
+                    <div class="text-[11px] text-zinc-500 font-medium shrink-0">${state.questionIndex}/${state.totalQuestions}</div>
+                    <div class="flex items-center gap-1 max-w-[95px] ${!p0Active ? 'text-sky-400 font-bold' : 'text-zinc-400'}"><span class="truncate">${p2Label}:</span><span>${state.pStats[1].score}</span></div>
+                `;
+            }
+        }
 
-  renderer.render(scene, camera);
-}
+        function startGame() {
+            sfx.playClick();
+            const p1Val = (ui.inputP1Name.value || '').trim();
+            const p2Val = (ui.inputP2Name.value || '').trim();
+            state.playerNames = [p1Val || 'Oyuncu 1', p2Val || 'Oyuncu 2'];
+            try {
+                if (p1Val) localStorage.setItem('db_p1_name', p1Val);
+                else localStorage.removeItem('db_p1_name');
+                if (p2Val) localStorage.setItem('db_p2_name', p2Val);
+                else localStorage.removeItem('db_p2_name');
+            } catch (_) {}
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+            const filtered = state.features.filter(f => {
+                const info = COUNTRY_DB[f.id];
+                if (!info) return false;
+                return state.region === 'ALL' || info.cont === state.region;
+            });
+            if (filtered.length === 0) {
+                showToast('Bu bölgede ülke bulunamadı', 'error');
+                return;
+            }
+            state.pool = d3.shuffle([...filtered]);
+            state.totalQuestions = Math.min(state.players === 2 ? 12 : 15, state.pool.length);
+            state.questionIndex = 0;
+            state.answeredCorrectIds.clear();
+            state.flashWrongId = null;
+            state.hintActive = false;
 
-animate();
-</script>
+            state.score = 0;
+            state.streak = 0;
+            state.bestStreak = 0;
+            state.correctCount = 0;
+            state.wrongCount = 0;
+            state.activePlayer = 0;
+            state.pStats = [
+                { score: 0, correct: 0, wrong: 0 },
+                { score: 0, correct: 0, wrong: 0 }
+            ];
+            state.rotate2P = ui.chkRotate2P.checked;
+            state.isPlaying = true;
+            state.startTime = Date.now();
+
+            ui.menuModal.classList.add('hidden');
+            ui.summaryModal.classList.add('hidden');
+            ui.topBar.classList.remove('hidden');
+            ui.qWrapper.classList.remove('hidden');
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(updateHUD, 1000);
+
+            focusRegion(state.region);
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (state.questionIndex >= state.totalQuestions || state.pool.length === 0) {
+                endGame();
+                return;
+            }
+            state.currentTarget = state.pool.pop();
+            state.questionIndex++;
+            state.wrongAttempts = 0;
+            state.hintActive = false;
+            const info = COUNTRY_DB[state.currentTarget.id];
+
+            if (state.players === 2) {
+                const isP2 = state.activePlayer === 1;
+                ui.qPlayerBadge.classList.remove('hidden');
+                ui.qPlayerBadge.textContent = `Sıra: ${getPlayerName(state.activePlayer)}`;
+                ui.qPlayerBadge.className = isP2
+                    ? 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30'
+                    : 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+
+                if (state.rotate2P && isP2) {
+                    ui.gameRotator.classList.add('rotated-180');
+                } else {
+                    ui.gameRotator.classList.remove('rotated-180');
+                }
+            } else {
+                ui.qPlayerBadge.classList.add('hidden');
+                ui.gameRotator.classList.remove('rotated-180');
+            }
+
+            if (state.mode === 'flag') {
+                ui.qFlagBox.classList.remove('hidden');
+                ui.qFlagImg.classList.remove('hidden');
+                ui.qFlagEmoji.classList.add('hidden');
+                ui.qFlagEmoji.textContent = isoToFlagEmoji(info.iso2);
+                ui.qFlagImg.src = `https://flagcdn.com/w160/${info.iso2}.png`;
+                ui.qFlagImg.onerror = () => {
+                    ui.qFlagImg.classList.add('hidden');
+                    ui.qFlagEmoji.classList.remove('hidden');
+                };
+                ui.qLabel.textContent = 'Bayrak Modu';
+                ui.qTargetText.textContent = 'Bu hangi ülke?';
+                ui.qSubtext.textContent = `${REGION_NAMES[info.cont] || ''} bölgesinde bul`;
+            } else {
+                ui.qFlagBox.classList.add('hidden');
+                ui.qLabel.textContent = 'İsim Modu';
+                ui.qTargetText.textContent = info.name;
+                ui.qSubtext.textContent = `${REGION_NAMES[info.cont] || ''} bölgesinde tıkla`;
+            }
+
+            updateHUD();
+            renderGlobe();
+        }
+
+        function handleCountryClick(feature) {
+            if (!state.currentTarget) return;
+            const clickedInfo = COUNTRY_DB[feature.id];
+            const targetInfo = COUNTRY_DB[state.currentTarget.id];
+
+            if (feature.id === state.currentTarget.id) {
+                sfx.playCorrect();
+                state.answeredCorrectIds.add(feature.id);
+                const pts = Math.max(40, 100 - state.wrongAttempts * 25 - (state.hintActive ? 30 : 0));
+
+                if (state.players === 1) {
+                    state.score += pts;
+                    state.streak++;
+                    state.bestStreak = Math.max(state.bestStreak, state.streak);
+                    state.correctCount++;
+                } else {
+                    state.pStats[state.activePlayer].score += pts;
+                    state.pStats[state.activePlayer].correct++;
+                }
+
+                showToast(`✓ Doğru! ${targetInfo.name} (+${pts})`, 'success');
+                focusCountry(feature, 1.85);
+                updateHUD();
+
+                setTimeout(() => {
+                    if (state.players === 2) {
+                        state.activePlayer = 1 - state.activePlayer;
+                        sfx.playTurn();
+                        showToast(`Sıra: ${getPlayerName(state.activePlayer)}`, 'info');
+                    }
+                    nextQuestion();
+                }, 1100);
+            } else {
+                sfx.playWrong();
+                state.wrongAttempts++;
+                state.flashWrongId = feature.id;
+                state.flashWrongUntil = performance.now() + 650;
+
+                if (state.players === 1) {
+                    state.streak = 0;
+                    state.wrongCount++;
+                } else {
+                    state.pStats[state.activePlayer].wrong++;
+                }
+
+                const clickedName = clickedInfo ? clickedInfo.name : 'Diğer bölge';
+                showToast(`✕ Yanlış (${clickedName})`, 'error');
+                updateHUD();
+
+                if (state.wrongAttempts >= 3 && !state.hintActive) {
+                    triggerHint();
+                }
+            }
+        }
+
+        function triggerHint() {
+            if (!state.currentTarget) return;
+            sfx.playClick();
+            state.hintActive = true;
+            const info = COUNTRY_DB[state.currentTarget.id];
+            showToast(`İpucu: "${info.name[0]}..." (${REGION_NAMES[info.cont]})`, 'warn');
+            focusCountry(state.currentTarget, 2.05);
+            renderGlobe();
+        }
+
+        function endGame() {
+            state.isPlaying = false;
+            clearInterval(state.timerInterval);
+            ui.qWrapper.classList.add('hidden');
+            ui.gameRotator.classList.remove('rotated-180');
+            ui.summaryModal.classList.remove('hidden');
+
+            const sumEmoji = document.getElementById('sum-emoji');
+            const sumTitle = document.getElementById('sum-title');
+            const sumSubtitle = document.getElementById('sum-subtitle');
+            const grid = document.getElementById('sum-stats-grid');
+
+            if (state.players === 1) {
+                const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+                const acc = Math.round((state.correctCount / Math.max(1, state.correctCount + state.wrongCount)) * 100);
+                sumEmoji.textContent = acc >= 80 ? '🏆' : acc >= 50 ? '🎯' : '🌍';
+                sumTitle.textContent = 'Tur Tamamlandı!';
+                sumSubtitle.textContent = `Toplam ${state.totalQuestions} soru`;
+                grid.innerHTML = `
+                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Toplam Puan</div><div class="text-xl font-bold text-emerald-400">${state.score}</div></div>
+                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Doğruluk</div><div class="text-xl font-bold text-sky-400">%${acc}</div></div>
+                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">En İyi Seri</div><div class="text-xl font-bold text-amber-400">🔥 ${state.bestStreak}</div></div>
+                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Süre</div><div class="text-xl font-bold text-white">${elapsed} sn</div></div>
+                `;
+            } else {
+                const s0 = state.pStats[0].score;
+                const s1 = state.pStats[1].score;
+                const p1Label = getPlayerName(0);
+                const p2Label = getPlayerName(1);
+                sumEmoji.textContent = s0 === s1 ? '🤝' : '🏆';
+                sumTitle.textContent = s0 === s1 ? 'Berabere!' : (s0 > s1 ? `${p1Label} Kazandı!` : `${p2Label} Kazandı!`);
+                sumSubtitle.textContent = `${state.totalQuestions} soruluk düello sona erdi`;
+                grid.innerHTML = `
+                    <div class="glass-btn rounded-2xl p-3.5 border-emerald-400/30"><div class="text-[11px] text-emerald-300 font-semibold truncate">${p1Label}</div><div class="text-2xl font-bold text-white mt-0.5">${s0}</div><div class="text-[10px] text-zinc-400">${state.pStats[0].correct} D / ${state.pStats[0].wrong} Y</div></div>
+                    <div class="glass-btn rounded-2xl p-3.5 border-sky-400/30"><div class="text-[11px] text-sky-300 font-semibold truncate">${p2Label}</div><div class="text-2xl font-bold text-white mt-0.5">${s1}</div><div class="text-[10px] text-zinc-400">${state.pStats[1].correct} D / ${state.pStats[1].wrong} Y</div></div>
+                `;
+            }
+        }
+
+        function goHome() {
+            sfx.playClick();
+            state.isPlaying = false;
+            clearInterval(state.timerInterval);
+            ui.topBar.classList.add('hidden');
+            ui.qWrapper.classList.add('hidden');
+            ui.summaryModal.classList.add('hidden');
+            ui.menuModal.classList.remove('hidden');
+            ui.gameRotator.classList.remove('rotated-180');
+            focusRegion('ALL');
+        }
+
+        /**************************************************************
+         * 7. EVENT LISTENERS
+         **************************************************************/
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sfx.playClick();
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.mode = btn.dataset.mode;
+            });
+        });
+
+        document.querySelectorAll('.region-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sfx.playClick();
+                document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.region = btn.dataset.region;
+                focusRegion(state.region);
+            });
+        });
+
+        document.querySelectorAll('.player-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sfx.playClick();
+                document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.players = parseInt(btn.dataset.players, 10);
+                ui.playerNamesWrap.classList.toggle('hidden', state.players !== 2);
+                ui.rotateOptWrap.classList.toggle('hidden', state.players !== 2);
+            });
+        });
+
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-sum-replay').addEventListener('click', startGame);
+        document.getElementById('btn-sum-menu').addEventListener('click', goHome);
+        document.getElementById('btn-home').addEventListener('click', goHome);
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            sfx.muted = !sfx.muted;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', sfx.muted);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', !sfx.muted);
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+            sfx.playClick();
+            animateTo(currentRotate, Math.min(baseScale * 6.5, currentScale * 1.35), 280);
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+            sfx.playClick();
+            animateTo(currentRotate, Math.max(baseScale * 0.75, currentScale * 0.74), 280);
+        });
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+            sfx.playClick();
+            focusRegion(state.region);
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', triggerHint);
+        document.getElementById('btn-skip').addEventListener('click', () => {
+            if (!state.currentTarget) return;
+            sfx.playClick();
+            const info = COUNTRY_DB[state.currentTarget.id];
+            showToast(`Geçildi: ${info.name}`, 'info');
+            if (state.players === 1) state.streak = 0;
+            if (state.players === 2) {
+                state.activePlayer = 1 - state.activePlayer;
+                sfx.playTurn();
+                showToast(`Sıra: ${getPlayerName(state.activePlayer)}`, 'info');
+            }
+            setTimeout(nextQuestion, 650);
+        });
+
+        // Observe container size safely (works even inside rotated parent)
+        if (window.ResizeObserver) {
+            new ResizeObserver(() => resizeCanvas()).observe(ui.globeContainer);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        /**************************************************************
+         * 8. INITIALIZATION
+         **************************************************************/
+        window.onload = async function () {
+            resizeCanvas();
+            try {
+                const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const world = await res.json();
+                state.features = topojson.feature(world, world.objects.countries).features.filter(f => f.id !== '010');
+                renderGlobe();
+                ui.loading.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => ui.loading.classList.add('hidden'), 400);
+                fxLoop();
+            } catch (err) {
+                ui.loading.innerHTML = `
+                    <div class="text-red-400 font-bold text-lg mb-2">Bağlantı Hatası</div>
+                    <div class="text-zinc-400 text-xs max-w-xs text-center mb-4">Dünya haritası verisi yüklenemedi. Lütfen internet bağlantını kontrol edip tekrar dene.</div>
+                    <button onclick="location.reload()" class="glass-btn rounded-xl px-4 py-2 text-xs font-semibold text-white">Yeniden Dene</button>
+                `;
+                console.error(err);
+            }
+        };
+    </script>
 </body>
 </html>
