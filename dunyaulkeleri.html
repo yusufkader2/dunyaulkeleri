@@ -1,741 +1,740 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Dünya Bulmaca Pro</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <!-- D3.js & TopoJSON -->
     <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
-
     <style>
-        :root {
-            --glass-bg: rgba(18, 18, 24, 0.74);
-            --glass-border: rgba(255, 255, 255, 0.13);
-            --glass-highlight: rgba(255, 255, 255, 0.07);
-        }
-
         * {
             box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
             user-select: none;
         }
-
         html, body {
             margin: 0;
             padding: 0;
             width: 100%;
-            height: 100dvh;
+            height: 100%;
             overflow: hidden;
             background-color: #000000;
             color: #ffffff;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: none;
         }
-
-        /* OLED Liquid Glass Surface */
+        /* Liquid Glass Panels */
         .glass {
-            background: var(--glass-bg);
+            background: rgba(18, 22, 30, 0.68);
             backdrop-filter: blur(22px) saturate(160%);
             -webkit-backdrop-filter: blur(22px) saturate(160%);
-            border: 1px solid var(--glass-border);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7), inset 0 1px 0 var(--glass-highlight);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
         }
-
         .glass-btn {
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
             cursor: pointer;
         }
-
         .glass-btn:hover {
-            background: rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.15);
             border-color: rgba(255, 255, 255, 0.25);
         }
-
         .glass-btn:active {
             transform: scale(0.95);
         }
-
         .glass-btn.active {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.2));
-            border-color: rgba(52, 211, 153, 0.65);
-            color: #ecfdf5;
-            box-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(56, 189, 248, 0.2));
+            border-color: rgba(56, 189, 248, 0.75);
+            box-shadow: 0 0 20px rgba(14, 165, 233, 0.28);
         }
-
-        /* Ambient subtle glow */
-        .ambient-glow {
+        /* Entire Game Rotator for 2P Tabletop Mode */
+        #game-rotator {
             position: fixed;
-            inset: 0;
-            pointer-events: none;
-            background: radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.09) 0%, rgba(0, 0, 0, 0) 62%);
-            z-index: 0;
-        }
-
-        /* Single wrapper that rotates 180deg for Player 2 (Globe + HUD + Card + Controls) */
-        .game-rotator {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100dvh;
-            transform-origin: center center;
-            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-            z-index: 1;
-            overflow: hidden;
-        }
-
-        .game-rotator.rotated-180 {
-            transform: rotate(180deg);
-        }
-
-        #globe-container {
-            position: absolute;
             inset: 0;
             width: 100%;
             height: 100%;
-            touch-action: none;
+            transform-origin: center center;
+            transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            background: radial-gradient(circle at 50% 45%, #06101f 0%, #000000 72%);
+        }
+        #game-rotator.rotated-180 {
+            transform: rotate(180deg);
+        }
+        #globe-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
             cursor: grab;
         }
-
-        #globe-container:active {
+        #globe-canvas:active {
             cursor: grabbing;
         }
-
-        /* Animations */
         @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(14px) scale(0.97); }
+            from { opacity: 0; transform: translate(-50%, 14px) scale(0.98); }
+            to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        }
+        .animate-card {
+            animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(-10px) scale(0.96); }
             to { opacity: 1; transform: translateY(0) scale(1); }
         }
-        .animate-in {
-            animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        .toast-item {
+            animation: toastIn 0.22s ease forwards;
         }
-
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid rgba(255, 255, 255, 0.12);
-            border-top-color: #10b981;
-            border-radius: 50%;
-            animation: spin 0.85s linear infinite;
+        /* Custom Scrollbar for Menu on Small Screens */
+        .menu-scroll::-webkit-scrollbar {
+            width: 5px;
         }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .menu-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 9999px;
+        }
     </style>
 </head>
 <body>
-    <div class="ambient-glow"></div>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black transition-opacity duration-500">
+        <div class="w-12 h-12 rounded-full border-2 border-sky-400/25 border-t-sky-400 animate-spin mb-4"></div>
+        <div class="text-base font-semibold text-white tracking-wide">Dünya Küresi Yükleniyor...</div>
+        <div id="loading-sub" class="text-xs text-zinc-400 mt-1.5">Harita verileri hazırlanıyor</div>
+    </div>
 
-    <!-- =====================================================
-         FULL GAME ROTATOR (Globe + Top HUD + Zoom + Question)
-         Rotates 180° smoothly when Player 2's turn starts
-    ====================================================== -->
-    <div id="game-rotator" class="game-rotator">
+    <!-- Rotatable Game Container (Globe + All HUD rotates together in 2P mode) -->
+    <div id="game-rotator">
         <!-- 3D Globe Canvas -->
-        <div id="globe-container">
-            <canvas id="globe-canvas"></canvas>
-        </div>
+        <canvas id="globe-canvas"></canvas>
+
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
 
         <!-- Top Floating Bar -->
-        <div id="top-bar" class="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none hidden">
-            <!-- Left: Menu & Sound -->
+        <div id="top-bar" class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none hidden">
+            <!-- Left Controls: Home, Mute, Fullscreen -->
             <div class="flex items-center gap-2 pointer-events-auto">
                 <button id="btn-home" class="glass-btn rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold text-white" title="Ana Menü">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
                     <span class="hidden sm:inline">Menü</span>
                 </button>
-                <button id="btn-sound" class="glass-btn rounded-2xl p-2.5 flex items-center justify-center text-white" title="Sesi Aç/Kapat">
+                <button id="btn-sound" class="glass-btn rounded-2xl p-2.5 flex items-center justify-center text-white" title="Sesi Aç / Kapat">
                     <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
                     <svg id="icon-sound-off" class="w-4 h-4 hidden text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
                 </button>
+                <button id="btn-fullscreen" class="glass-btn rounded-2xl p-2.5 flex items-center justify-center text-white" title="Tam Ekran">
+                    <svg id="icon-fs-enter" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+                    <svg id="icon-fs-exit" class="w-4 h-4 hidden text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+                </button>
             </div>
 
-            <!-- Center: HUD Stats -->
+            <!-- Center HUD Stats -->
             <div id="hud-stats" class="glass rounded-2xl px-3.5 py-2 flex items-center gap-3 text-xs sm:text-sm pointer-events-auto">
-                <!-- Dynamic -->
+                <!-- Populated by JS -->
             </div>
 
-            <!-- Right: Zoom & Focus Controls -->
+            <!-- Right Controls: Zoom In / Out / Reset -->
             <div class="flex items-center gap-1.5 pointer-events-auto">
-                <button id="btn-zoom-in" class="glass-btn rounded-xl w-9 h-9 flex items-center justify-center text-lg font-medium text-white" title="Yakınlaştır">+</button>
-                <button id="btn-zoom-out" class="glass-btn rounded-xl w-9 h-9 flex items-center justify-center text-lg font-medium text-white" title="Uzaklaştır">−</button>
-                <button id="btn-reset-view" class="glass-btn rounded-xl px-2.5 h-9 flex items-center justify-center gap-1 text-xs font-medium text-white" title="Kıtaya Odakla">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2v4m0 12v4m10-10h-4M6 12H2"/></svg>
-                    <span class="hidden md:inline">Odakla</span>
+                <button id="btn-zoom-in" class="glass-btn rounded-2xl w-9 h-9 flex items-center justify-center text-lg font-bold text-white" title="Yakınlaştır">+</button>
+                <button id="btn-zoom-out" class="glass-btn rounded-2xl w-9 h-9 flex items-center justify-center text-lg font-bold text-white" title="Uzaklaştır">−</button>
+                <button id="btn-zoom-reset" class="glass-btn rounded-2xl w-9 h-9 flex items-center justify-center text-white" title="Görünümü Sıfırla">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 </button>
             </div>
         </div>
 
-        <!-- Bottom Floating Question Card + Feedback Toast -->
-        <div id="question-wrapper" class="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md pointer-events-none hidden">
-            <div class="flex flex-col items-center gap-2.5">
-                <div id="toast-container" class="min-h-[34px] flex items-center justify-center w-full"></div>
-
-                <div class="glass rounded-3xl px-4 sm:px-5 py-3.5 w-full flex items-center justify-between gap-3 pointer-events-auto">
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <!-- Flag Box (Bayrak Modu) -->
-                        <div id="q-flag-box" class="hidden shrink-0 w-16 h-11 rounded-xl overflow-hidden bg-zinc-800 border border-white/15 flex items-center justify-center shadow-lg">
-                            <img id="q-flag-img" src="" alt="Bayrak" class="w-full h-full object-cover" />
-                            <span id="q-flag-emoji" class="hidden text-3xl leading-none"></span>
+        <!-- Question Card (Name / Flag Modes) -->
+        <div id="question-wrapper" class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md pointer-events-none hidden">
+            <div class="glass rounded-3xl p-4 w-full pointer-events-auto">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div id="q-flag-box" class="hidden shrink-0 w-14 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-3xl leading-none shadow-inner">
+                            <span id="q-flag-emoji">🇹🇷</span>
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 mb-0.5">
-                                <span id="q-player-badge" class="hidden text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">1. Oyuncu</span>
-                                <span id="q-label" class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">İsim Modu</span>
+                                <span id="q-turn-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/25 text-sky-300 border border-sky-400/30"></span>
+                                <span id="q-subtitle" class="text-[11px] font-medium text-zinc-400">Haritada bu ülkeyi bul</span>
                             </div>
-                            <div id="q-target-text" class="text-lg sm:text-2xl font-bold tracking-tight text-white truncate">Türkiye</div>
-                            <div id="q-subtext" class="text-[11px] text-zinc-400">Küre üzerinde bul ve tıkla</div>
+                            <div id="q-title" class="text-lg sm:text-xl font-extrabold text-white truncate">Türkiye</div>
                         </div>
                     </div>
-
                     <div class="flex flex-col gap-1.5 shrink-0">
-                        <button id="btn-hint" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300 border-amber-400/25 hover:bg-amber-500/15" title="İpucu">
-                            İpucu
-                        </button>
-                        <button id="btn-skip" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-300" title="Geç">
-                            Geç
-                        </button>
+                        <button id="btn-hint" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300 border-amber-400/25 hover:bg-amber-500/15">İpucu</button>
+                        <button id="btn-skip" class="glass-btn rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-300">Geç</button>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Loading Overlay -->
-    <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 transition-opacity duration-400">
-        <div class="spinner mb-4"></div>
-        <div class="text-lg font-semibold tracking-tight text-white">Dünya Küresi Yükleniyor...</div>
-        <div class="text-xs text-zinc-400 mt-1">Harita verileri hazırlanıyor</div>
-    </div>
-
-    <!-- Start / Main Menu Modal -->
-    <div id="menu-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
-        <div class="glass rounded-[28px] p-6 sm:p-8 w-full max-w-lg max-h-[92dvh] overflow-y-auto no-scrollbar animate-in">
-            <div class="text-center mb-6">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-300 text-xs font-semibold mb-3">
-                    <span>🌍</span> 3D İnteraktif Küre
+        <!-- Learn Mode Info Card -->
+        <div id="learn-card" class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-md pointer-events-none hidden">
+            <div class="glass rounded-3xl p-4 sm:p-5 w-full pointer-events-auto animate-card">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="shrink-0 w-14 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-3xl shadow-inner">
+                            <span id="lc-flag-emoji">🇹🇷</span>
+                        </div>
+                        <div class="min-w-0">
+                            <div id="lc-name" class="text-lg sm:text-xl font-extrabold text-white truncate">Türkiye</div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span id="lc-cont" class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-semibold text-[10px]">Asya</span>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-medium text-[10px]">Başkent: <strong id="lc-capital" class="text-white">Ankara</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="btn-lc-close" class="glass-btn rounded-xl w-8 h-8 flex items-center justify-center text-zinc-300 hover:text-white shrink-0" title="Kapat">✕</button>
                 </div>
-                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-b from-white to-zinc-400 bg-clip-text text-transparent">
-                    Dünya Bulmaca Pro
-                </h1>
-                <p class="text-xs sm:text-sm text-zinc-400 mt-1.5">
-                    Kürüyü çevir, ülkeleri veya bayrakları keşfet ve yarış!
+
+                <!-- Currency Pill -->
+                <div class="mt-3 flex items-center gap-2 bg-white/5 border border-white/10 rounded-2xl px-3 py-2">
+                    <span class="text-sm">💰</span>
+                    <span class="text-[11px] text-zinc-400 font-medium">Para Birimi:</span>
+                    <span id="lc-currency" class="text-xs sm:text-sm font-bold text-amber-300 truncate">Türk Lirası (₺)</span>
+                </div>
+
+                <p id="lc-fact" class="text-xs sm:text-sm text-zinc-300 mt-3 leading-relaxed border-t border-white/10 pt-2.5">
+                    Asya ve Avrupa kıtalarını birleştiren eşsiz bir köprü ülkesidir.
                 </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Menu Modal -->
+    <div id="menu-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div class="glass rounded-3xl p-5 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto menu-scroll">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-sky-300 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                        🌍 3D İnteraktif Küre
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Dünya Bulmaca <span class="text-sky-400">Pro</span></h1>
+                </div>
+                <div class="text-4xl">🌐</div>
             </div>
 
             <!-- 1. Game Mode -->
             <div class="mb-5">
                 <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Oyun Modu</div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button data-mode="name" class="mode-btn glass-btn active rounded-2xl p-3.5 text-left flex items-center gap-3">
-                        <span class="text-2xl">🏷️</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button data-mode="name" class="mode-btn glass-btn active rounded-2xl p-3 text-left flex items-center gap-2.5">
+                        <span class="text-xl">🏷️</span>
                         <div>
-                            <div class="text-sm font-bold">İsim Modu</div>
-                            <div class="text-[11px] text-zinc-400">Ülke adından bul</div>
+                            <div class="text-xs sm:text-sm font-bold">İsim Modu</div>
+                            <div class="text-[10px] text-zinc-400">Ülke adından bul</div>
                         </div>
                     </button>
-                    <button data-mode="flag" class="mode-btn glass-btn rounded-2xl p-3.5 text-left flex items-center gap-3">
-                        <span class="text-2xl">🚩</span>
+                    <button data-mode="flag" class="mode-btn glass-btn rounded-2xl p-3 text-left flex items-center gap-2.5">
+                        <span class="text-xl">🚩</span>
                         <div>
-                            <div class="text-sm font-bold">Bayrak Modu</div>
-                            <div class="text-[11px] text-zinc-400">Bayraktan bul</div>
+                            <div class="text-xs sm:text-sm font-bold">Bayrak Modu</div>
+                            <div class="text-[10px] text-zinc-400">Bayraktan bul</div>
+                        </div>
+                    </button>
+                    <button data-mode="learn" class="mode-btn glass-btn rounded-2xl p-3 text-left flex items-center gap-2.5">
+                        <span class="text-xl">🧭</span>
+                        <div>
+                            <div class="text-xs sm:text-sm font-bold">Öğrenme Modu</div>
+                            <div class="text-[10px] text-zinc-400">Keşfet, bilgi & para</div>
                         </div>
                     </button>
                 </div>
             </div>
 
-            <!-- 2. Continent / Region Filter -->
+            <!-- 2. Region / Continent -->
             <div class="mb-5">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Bölge / Kıta</div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <button data-region="ALL" class="region-btn glass-btn active rounded-xl py-2.5 px-3 text-xs font-semibold">🌐 Tüm Dünya</button>
-                    <button data-region="EU" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🇪🇺 Avrupa</button>
-                    <button data-region="AS" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌏 Asya</button>
-                    <button data-region="AF" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌍 Afrika</button>
-                    <button data-region="AM" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🌎 Amerika</button>
-                    <button data-region="OC" class="region-btn glass-btn rounded-xl py-2.5 px-3 text-xs font-semibold">🦘 Okyanusya</button>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Bölge / Kıta Seçimi</div>
+                <div class="flex flex-wrap gap-2">
+                    <button data-region="ALL" class="region-btn glass-btn active rounded-xl px-3 py-1.5 text-xs font-semibold">🌍 Tüm Dünya</button>
+                    <button data-region="EU" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Avrupa</button>
+                    <button data-region="AS" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Asya</button>
+                    <button data-region="AF" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Afrika</button>
+                    <button data-region="NA" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Kuzey Amerika</button>
+                    <button data-region="SA" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Güney Amerika</button>
+                    <button data-region="OC" class="region-btn glass-btn rounded-xl px-3 py-1.5 text-xs font-semibold">Okyanusya</button>
                 </div>
             </div>
 
-            <!-- 3. Players Mode -->
-            <div class="mb-6">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Oyuncu Modu</div>
-                <div class="grid grid-cols-2 gap-2.5 mb-2.5">
-                    <button data-players="1" class="player-btn glass-btn active rounded-2xl p-3 text-center">
-                        <div class="text-sm font-bold">👤 Tek Oyunculu</div>
-                        <div class="text-[11px] text-zinc-400">Seri & Süre</div>
-                    </button>
-                    <button data-players="2" class="player-btn glass-btn rounded-2xl p-3 text-center">
-                        <div class="text-sm font-bold">👥 İki Oyunculu</div>
-                        <div class="text-[11px] text-zinc-400">Sıra Tabanlı Düello</div>
-                    </button>
+            <!-- 3. Players Mode (Hidden in Learn Mode) -->
+            <div id="players-section" class="mb-5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">Oyuncu Sayısı</div>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <button data-players="1" class="player-btn glass-btn active rounded-2xl p-2.5 text-xs sm:text-sm font-bold">👤 Tek Oyunculu</button>
+                    <button data-players="2" class="player-btn glass-btn rounded-2xl p-2.5 text-xs sm:text-sm font-bold">👥 İki Oyunculu</button>
                 </div>
 
-                <!-- 2-Player Name Inputs -->
-                <div id="player-names-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5 animate-in">
-                    <div class="glass-btn rounded-xl px-3 py-2 flex items-center gap-2 focus-within:border-emerald-400/60 focus-within:bg-emerald-500/10">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
-                        <input id="input-p1-name" type="text" maxlength="16" placeholder="1. Oyuncu Adı" class="w-full bg-transparent text-xs sm:text-sm font-medium text-white placeholder-zinc-400 outline-none select-text" />
+                <!-- 2P Names & Rotate Toggle -->
+                <div id="p2-options" class="hidden space-y-2.5 bg-white/5 border border-white/10 rounded-2xl p-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-zinc-400 mb-1">1. Oyuncu Adı</label>
+                            <input id="input-p1-name" type="text" maxlength="16" placeholder="1. Oyuncu" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-zinc-400 mb-1">2. Oyuncu Adı</label>
+                            <input id="input-p2-name" type="text" maxlength="16" placeholder="2. Oyuncu" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+                        </div>
                     </div>
-                    <div class="glass-btn rounded-xl px-3 py-2 flex items-center gap-2 focus-within:border-sky-400/60 focus-within:bg-sky-500/10">
-                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
-                        <input id="input-p2-name" type="text" maxlength="16" placeholder="2. Oyuncu Adı" class="w-full bg-transparent text-xs sm:text-sm font-medium text-white placeholder-zinc-400 outline-none select-text" />
-                    </div>
+                    <label class="flex items-center justify-between gap-2 cursor-pointer pt-1">
+                        <div>
+                            <div class="text-xs font-semibold text-white">180° Dönen Ekran</div>
+                            <div class="text-[10px] text-zinc-400">Küre ve arayüz 2. oyuncu için birlikte döner</div>
+                        </div>
+                        <input id="chk-rotate-2p" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded" />
+                    </label>
                 </div>
-
-                <!-- 180 Degree Full-Stage Toggle -->
-                <label id="rotate-option-wrap" class="hidden flex items-center justify-between glass-btn rounded-xl px-3.5 py-2.5 cursor-pointer">
-                    <div>
-                        <div class="text-xs font-semibold text-white">180° Dönen Ekran</div>
-                        <div class="text-[10px] text-zinc-400">2. oyuncu sırasında küre ve arayüz birlikte döner</div>
-                    </div>
-                    <input type="checkbox" id="chk-rotate-2p" checked class="w-4 h-4 accent-emerald-500 rounded" />
-                </label>
             </div>
 
-            <button id="btn-start" class="w-full py-3.5 rounded-2xl font-bold text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98]">
+            <!-- Start Button -->
+            <button id="btn-start" class="w-full rounded-2xl py-3.5 text-sm sm:text-base font-extrabold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-lg shadow-sky-500/25 active:scale-[0.98] transition cursor-pointer">
                 Oyuna Başla
             </button>
         </div>
     </div>
 
-    <!-- End-of-Game Summary Modal -->
-    <div id="summary-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md hidden">
-        <div class="glass rounded-[28px] p-6 sm:p-8 w-full max-w-md text-center animate-in">
-            <div id="sum-emoji" class="text-5xl mb-3">🏆</div>
-            <h2 id="sum-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-1">Tebrikler!</h2>
-            <p id="sum-subtitle" class="text-xs sm:text-sm text-zinc-400 mb-6">Turu tamamladın</p>
-
-            <div id="sum-stats-grid" class="grid grid-cols-2 gap-3 mb-6"></div>
-
-            <div class="flex gap-2.5">
-                <button id="btn-sum-menu" class="glass-btn flex-1 py-3 rounded-2xl font-semibold text-sm text-white">Ana Menü</button>
-                <button id="btn-sum-replay" class="flex-1 py-3 rounded-2xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-teal-500 text-black hover:from-emerald-400 hover:to-teal-400 transition-all">Tekrar Oyna</button>
+    <!-- Summary Modal -->
+    <div id="summary-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden">
+        <div class="glass rounded-3xl p-6 w-full max-w-sm text-center">
+            <div class="text-4xl mb-2">🏆</div>
+            <h2 id="sum-title" class="text-2xl font-extrabold text-white mb-1">Oyun Bitti!</h2>
+            <p id="sum-subtitle" class="text-xs text-zinc-400 mb-4">Harika bir turdu</p>
+            <div id="sum-body" class="space-y-2 mb-5 text-sm"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <button id="btn-sum-menu" class="glass-btn rounded-2xl py-3 text-xs font-bold text-zinc-200">Ana Menü</button>
+                <button id="btn-sum-replay" class="rounded-2xl py-3 text-xs font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 cursor-pointer">Tekrar Oyna</button>
             </div>
         </div>
     </div>
 
     <script>
-        /**************************************************************
-         * 1. COUNTRY DATABASE (ISO Numeric -> TR Name, ISO2, Region)
-         **************************************************************/
-        const COUNTRY_DB = {
-            // Avrupa (EU)
-            "008": { name: "Arnavutluk", iso2: "al", cont: "EU" },
-            "040": { name: "Avusturya", iso2: "at", cont: "EU" },
-            "112": { name: "Belarus", iso2: "by", cont: "EU" },
-            "056": { name: "Belçika", iso2: "be", cont: "EU" },
-            "070": { name: "Bosna-Hersek", iso2: "ba", cont: "EU" },
-            "100": { name: "Bulgaristan", iso2: "bg", cont: "EU" },
-            "191": { name: "Hırvatistan", iso2: "hr", cont: "EU" },
-            "203": { name: "Çekya", iso2: "cz", cont: "EU" },
-            "208": { name: "Danimarka", iso2: "dk", cont: "EU" },
-            "233": { name: "Estonya", iso2: "ee", cont: "EU" },
-            "246": { name: "Finlandiya", iso2: "fi", cont: "EU" },
-            "250": { name: "Fransa", iso2: "fr", cont: "EU" },
-            "276": { name: "Almanya", iso2: "de", cont: "EU" },
-            "300": { name: "Yunanistan", iso2: "gr", cont: "EU" },
-            "348": { name: "Macaristan", iso2: "hu", cont: "EU" },
-            "352": { name: "İzlanda", iso2: "is", cont: "EU" },
-            "372": { name: "İrlanda", iso2: "ie", cont: "EU" },
-            "380": { name: "İtalya", iso2: "it", cont: "EU" },
-            "428": { name: "Letonya", iso2: "lv", cont: "EU" },
-            "440": { name: "Litvanya", iso2: "lt", cont: "EU" },
-            "442": { name: "Lüksemburg", iso2: "lu", cont: "EU" },
-            "498": { name: "Moldova", iso2: "md", cont: "EU" },
-            "499": { name: "Karadağ", iso2: "me", cont: "EU" },
-            "528": { name: "Hollanda", iso2: "nl", cont: "EU" },
-            "807": { name: "Kuzey Makedonya", iso2: "mk", cont: "EU" },
-            "578": { name: "Norveç", iso2: "no", cont: "EU" },
-            "616": { name: "Polonya", iso2: "pl", cont: "EU" },
-            "620": { name: "Portekiz", iso2: "pt", cont: "EU" },
-            "642": { name: "Romanya", iso2: "ro", cont: "EU" },
-            "643": { name: "Rusya", iso2: "ru", cont: "EU" },
-            "688": { name: "Sırbistan", iso2: "rs", cont: "EU" },
-            "703": { name: "Slovakya", iso2: "sk", cont: "EU" },
-            "705": { name: "Slovenya", iso2: "si", cont: "EU" },
-            "724": { name: "İspanya", iso2: "es", cont: "EU" },
-            "752": { name: "İsveç", iso2: "se", cont: "EU" },
-            "756": { name: "İsviçre", iso2: "ch", cont: "EU" },
-            "804": { name: "Ukrayna", iso2: "ua", cont: "EU" },
-            "826": { name: "Birleşik Krallık", iso2: "gb", cont: "EU" },
-
-            // Asya (AS)
-            "004": { name: "Afganistan", iso2: "af", cont: "AS" },
-            "051": { name: "Ermenistan", iso2: "am", cont: "AS" },
-            "031": { name: "Azerbaycan", iso2: "az", cont: "AS" },
-            "050": { name: "Bangladeş", iso2: "bd", cont: "AS" },
-            "116": { name: "Kamboçya", iso2: "kh", cont: "AS" },
-            "156": { name: "Çin", iso2: "cn", cont: "AS" },
-            "196": { name: "Kıbrıs", iso2: "cy", cont: "AS" },
-            "268": { name: "Gürcistan", iso2: "ge", cont: "AS" },
-            "356": { name: "Hindistan", iso2: "in", cont: "AS" },
-            "360": { name: "Endonezya", iso2: "id", cont: "AS" },
-            "364": { name: "İran", iso2: "ir", cont: "AS" },
-            "368": { name: "Irak", iso2: "iq", cont: "AS" },
-            "376": { name: "İsrail", iso2: "il", cont: "AS" },
-            "392": { name: "Japonya", iso2: "jp", cont: "AS" },
-            "400": { name: "Ürdün", iso2: "jo", cont: "AS" },
-            "398": { name: "Kazakistan", iso2: "kz", cont: "AS" },
-            "414": { name: "Kuveyt", iso2: "kw", cont: "AS" },
-            "417": { name: "Kırgızistan", iso2: "kg", cont: "AS" },
-            "418": { name: "Laos", iso2: "la", cont: "AS" },
-            "422": { name: "Lübnan", iso2: "lb", cont: "AS" },
-            "458": { name: "Malezya", iso2: "my", cont: "AS" },
-            "496": { name: "Moğolistan", iso2: "mn", cont: "AS" },
-            "104": { name: "Myanmar", iso2: "mm", cont: "AS" },
-            "524": { name: "Nepal", iso2: "np", cont: "AS" },
-            "408": { name: "Kuzey Kore", iso2: "kp", cont: "AS" },
-            "512": { name: "Umman", iso2: "om", cont: "AS" },
-            "586": { name: "Pakistan", iso2: "pk", cont: "AS" },
-            "608": { name: "Filipinler", iso2: "ph", cont: "AS" },
-            "634": { name: "Katar", iso2: "qa", cont: "AS" },
-            "682": { name: "Suudi Arabistan", iso2: "sa", cont: "AS" },
-            "410": { name: "Güney Kore", iso2: "kr", cont: "AS" },
-            "144": { name: "Sri Lanka", iso2: "lk", cont: "AS" },
-            "760": { name: "Suriye", iso2: "sy", cont: "AS" },
-            "158": { name: "Tayvan", iso2: "tw", cont: "AS" },
-            "762": { name: "Tacikistan", iso2: "tj", cont: "AS" },
-            "764": { name: "Tayland", iso2: "th", cont: "AS" },
-            "792": { name: "Türkiye", iso2: "tr", cont: "AS" },
-            "795": { name: "Türkmenistan", iso2: "tm", cont: "AS" },
-            "784": { name: "Birleşik Arap Emirlikleri", iso2: "ae", cont: "AS" },
-            "860": { name: "Özbekistan", iso2: "uz", cont: "AS" },
-            "704": { name: "Vietnam", iso2: "vn", cont: "AS" },
-            "887": { name: "Yemen", iso2: "ye", cont: "AS" },
-
-            // Afrika (AF)
-            "012": { name: "Cezayir", iso2: "dz", cont: "AF" },
-            "024": { name: "Angola", iso2: "ao", cont: "AF" },
-            "204": { name: "Benin", iso2: "bj", cont: "AF" },
-            "072": { name: "Botsvana", iso2: "bw", cont: "AF" },
-            "854": { name: "Burkina Faso", iso2: "bf", cont: "AF" },
-            "120": { name: "Kamerun", iso2: "cm", cont: "AF" },
-            "140": { name: "Orta Afrika Cum.", iso2: "cf", cont: "AF" },
-            "148": { name: "Çad", iso2: "td", cont: "AF" },
-            "178": { name: "Kongo", iso2: "cg", cont: "AF" },
-            "180": { name: "Kongo DC", iso2: "cd", cont: "AF" },
-            "384": { name: "Fildişi Sahili", iso2: "ci", cont: "AF" },
-            "818": { name: "Mısır", iso2: "eg", cont: "AF" },
-            "231": { name: "Etiyopya", iso2: "et", cont: "AF" },
-            "266": { name: "Gabon", iso2: "ga", cont: "AF" },
-            "288": { name: "Gana", iso2: "gh", cont: "AF" },
-            "324": { name: "Gine", iso2: "gn", cont: "AF" },
-            "404": { name: "Kenya", iso2: "ke", cont: "AF" },
-            "434": { name: "Libya", iso2: "ly", cont: "AF" },
-            "450": { name: "Madagaskar", iso2: "mg", cont: "AF" },
-            "466": { name: "Mali", iso2: "ml", cont: "AF" },
-            "478": { name: "Moritanya", iso2: "mr", cont: "AF" },
-            "504": { name: "Fas", iso2: "ma", cont: "AF" },
-            "508": { name: "Mozambik", iso2: "mz", cont: "AF" },
-            "516": { name: "Namibya", iso2: "na", cont: "AF" },
-            "562": { name: "Nijer", iso2: "ne", cont: "AF" },
-            "566": { name: "Nijerya", iso2: "ng", cont: "AF" },
-            "686": { name: "Senegal", iso2: "sn", cont: "AF" },
-            "706": { name: "Somali", iso2: "so", cont: "AF" },
-            "710": { name: "Güney Afrika", iso2: "za", cont: "AF" },
-            "728": { name: "Güney Sudan", iso2: "ss", cont: "AF" },
-            "729": { name: "Sudan", iso2: "sd", cont: "AF" },
-            "834": { name: "Tanzanya", iso2: "tz", cont: "AF" },
-            "788": { name: "Tunus", iso2: "tn", cont: "AF" },
-            "800": { name: "Uganda", iso2: "ug", cont: "AF" },
-            "894": { name: "Zambiya", iso2: "zm", cont: "AF" },
-            "716": { name: "Zimbabve", iso2: "zw", cont: "AF" },
-
-            // Amerika (AM)
-            "124": { name: "Kanada", iso2: "ca", cont: "AM" },
-            "840": { name: "ABD", iso2: "us", cont: "AM" },
-            "484": { name: "Meksika", iso2: "mx", cont: "AM" },
-            "304": { name: "Grönland", iso2: "gl", cont: "AM" },
-            "192": { name: "Küba", iso2: "cu", cont: "AM" },
-            "320": { name: "Guatemala", iso2: "gt", cont: "AM" },
-            "340": { name: "Honduras", iso2: "hn", cont: "AM" },
-            "558": { name: "Nikaragua", iso2: "ni", cont: "AM" },
-            "188": { name: "Kosta Rika", iso2: "cr", cont: "AM" },
-            "591": { name: "Panama", iso2: "pa", cont: "AM" },
-            "170": { name: "Kolombiya", iso2: "co", cont: "AM" },
-            "862": { name: "Venezuela", iso2: "ve", cont: "AM" },
-            "218": { name: "Ekvador", iso2: "ec", cont: "AM" },
-            "604": { name: "Peru", iso2: "pe", cont: "AM" },
-            "076": { name: "Brezilya", iso2: "br", cont: "AM" },
-            "068": { name: "Bolivya", iso2: "bo", cont: "AM" },
-            "600": { name: "Paraguay", iso2: "py", cont: "AM" },
-            "152": { name: "Şili", iso2: "cl", cont: "AM" },
-            "032": { name: "Arjantin", iso2: "ar", cont: "AM" },
-            "858": { name: "Uruguay", iso2: "uy", cont: "AM" },
-
-            // Okyanusya (OC)
-            "036": { name: "Avustralya", iso2: "au", cont: "OC" },
-            "554": { name: "Yeni Zelanda", iso2: "nz", cont: "OC" },
-            "598": { name: "Papua Yeni Gine", iso2: "pg", cont: "OC" },
-            "242": { name: "Fiji", iso2: "fj", cont: "OC" }
-        };
-
-        const REGION_NAMES = {
-            ALL: "Tüm Dünya", EU: "Avrupa", AS: "Asya", AF: "Afrika", AM: "Amerika", OC: "Okyanusya"
-        };
-
-        const REGION_VIEWS = {
-            ALL: { rotate: [-25, -22, 0], scaleMult: 1.0 },
-            EU:  { rotate: [-15, -52, 0], scaleMult: 2.35 },
-            AS:  { rotate: [-88, -32, 0], scaleMult: 1.45 },
-            AF:  { rotate: [-20, -2, 0],  scaleMult: 1.55 },
-            AM:  { rotate: [78, -8, 0],   scaleMult: 1.15 },
-            OC:  { rotate: [-140, 24, 0], scaleMult: 1.9 }
-        };
-
-        function isoToFlagEmoji(iso2) {
-            if (!iso2 || iso2.length !== 2) return '🏳️';
-            return iso2.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
-        }
-
-        /**************************************************************
-         * 2. WEB AUDIO SYNTH
-         **************************************************************/
+        /******************************************************************
+         * 1. SOUND ENGINE (Web Audio API - No external audio files)
+         ******************************************************************/
         class SoundFX {
-            constructor() { this.ctx = null; this.muted = false; }
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
             init() {
                 if (!this.ctx) {
-                    const AC = window.AudioContext || window.webkitAudioContext;
-                    if (AC) this.ctx = new AC();
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
                 }
-                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
             }
-            tone(freq, start, dur, type = 'sine', vol = 0.09) {
-                if (this.muted || !this.ctx) return;
+            playTone(freq, type, duration, gainVal = 0.08, delay = 0) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime + delay;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 osc.type = type;
-                osc.frequency.setValueAtTime(freq, start);
-                gain.gain.setValueAtTime(0.001, start);
-                gain.gain.exponentialRampToValueAtTime(vol, start + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
-                osc.start(start);
-                osc.stop(start + dur + 0.02);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
             }
-            playCorrect() {
-                this.init();
-                if (!this.ctx || this.muted) return;
-                const t = this.ctx.currentTime;
-                this.tone(523.25, t, 0.25, 'sine', 0.1);
-                this.tone(659.25, t + 0.07, 0.25, 'sine', 0.1);
-                this.tone(783.99, t + 0.14, 0.35, 'sine', 0.11);
+            click() { this.playTone(540, 'sine', 0.06, 0.045); }
+            correct() {
+                this.playTone(523.25, 'triangle', 0.14, 0.08, 0);
+                this.playTone(659.25, 'triangle', 0.14, 0.08, 0.08);
+                this.playTone(783.99, 'triangle', 0.24, 0.09, 0.16);
             }
-            playWrong() {
-                this.init();
-                if (!this.ctx || this.muted) return;
-                const t = this.ctx.currentTime;
-                this.tone(210, t, 0.22, 'triangle', 0.12);
-                this.tone(155, t + 0.08, 0.24, 'triangle', 0.1);
+            wrong() {
+                this.playTone(220, 'sawtooth', 0.14, 0.055, 0);
+                this.playTone(170, 'sawtooth', 0.22, 0.055, 0.11);
             }
-            playClick() {
-                this.init();
-                if (!this.ctx || this.muted) return;
-                this.tone(480, this.ctx.currentTime, 0.08, 'sine', 0.05);
-            }
-            playTurn() {
-                this.init();
-                if (!this.ctx || this.muted) return;
-                const t = this.ctx.currentTime;
-                this.tone(440, t, 0.14, 'sine', 0.07);
-                this.tone(587.33, t + 0.08, 0.22, 'sine', 0.08);
+            turnSwitch() {
+                this.playTone(440, 'sine', 0.12, 0.06, 0);
+                this.playTone(587.33, 'sine', 0.18, 0.06, 0.1);
             }
         }
         const sfx = new SoundFX();
 
-        /**************************************************************
-         * 3. STATE & DOM REFERENCES
-         **************************************************************/
-        const state = {
-            mode: 'name',
-            region: 'ALL',
-            players: 1,
-            rotate2P: true,
-            isPlaying: false,
+        /******************************************************************
+         * 2. COUNTRY DATABASE (ISO Numeric ID -> Name, Flag, Capital, Currency, Cont, Fact)
+         ******************************************************************/
+        const REGION_NAMES = {
+            ALL: 'Tüm Dünya',
+            EU: 'Avrupa',
+            AS: 'Asya',
+            AF: 'Afrika',
+            NA: 'Kuzey Amerika',
+            SA: 'Güney Amerika',
+            OC: 'Okyanusya'
+        };
 
+        // Initial camera views [lambda, phi, roll] and zoom multiplier
+        const REGION_VIEWS = {
+            ALL: { rotate: [-22, -22, 0], scaleMult: 1.0 },
+            EU:  { rotate: [-15, -52, 0], scaleMult: 2.35 },
+            AS:  { rotate: [-88, -32, 0], scaleMult: 1.48 },
+            AF:  { rotate: [-20, -2, 0],  scaleMult: 1.58 },
+            NA:  { rotate: [98, -38, 0],  scaleMult: 1.45 },
+            SA:  { rotate: [62, 18, 0],   scaleMult: 1.65 },
+            OC:  { rotate: [-140, 24, 0], scaleMult: 1.95 }
+        };
+
+        // Strict rotation bounds for continent clamping (d3.geoOrthographic rotate coords)
+        const REGION_BOUNDS = {
+            ALL: null,
+            EU: { lonMin: -42, lonMax: 12,  latMin: -68, latMax: -34 },
+            AS: { lonMin: -140, lonMax: -32, latMin: -58, latMax: 4 },
+            AF: { lonMin: -55, lonMax: 18,  latMin: -32, latMax: 35 },
+            NA: { lonMin: 52,  lonMax: 148, latMin: -72, latMax: -10 },
+            SA: { lonMin: 32,  lonMax: 88,  latMin: -12, latMax: 52 },
+            OC: { lonMin: -175, lonMax: -108, latMin: 2,  latMax: 46 }
+        };
+
+        const COUNTRY_DB = {
+            // Avrupa
+            "008": { name: "Arnavutluk", iso2: "al", flag: "🇦🇱", cont: "EU", cap: "Tiran", cur: "Arnavut Leki (L)", fact: "Adriyatik ve İyon denizlerine kıyısı olan dağlık Balkan ülkesi." },
+            "040": { name: "Avusturya", iso2: "at", flag: "🇦🇹", cont: "EU", cap: "Viyana", cur: "Euro (€)", fact: "Klasik müziğin başkenti ve Alp Dağları'nın kalbi." },
+            "056": { name: "Belçika", iso2: "be", flag: "🇧🇪", cont: "EU", cap: "Brüksel", cur: "Euro (€)", fact: "Avrupa Birliği'nin merkezi; çikolata ve waffle ile ünlüdür." },
+            "070": { name: "Bosna-Hersek", iso2: "ba", flag: "🇧🇦", cont: "EU", cap: "Saraybosna", cur: "Konvertibl Mark (KM)", fact: "Tarihi Mostar Köprüsü ve çok kültürlü yapısıyla bilinir." },
+            "100": { name: "Bulgaristan", iso2: "bg", flag: "🇧🇬", cont: "EU", cap: "Sofya", cur: "Bulgar Levası (лв)", fact: "Gül vadileri ve Karadeniz kıyılarıyla öne çıkar." },
+            "112": { name: "Belarus", iso2: "by", flag: "🇧🇾", cont: "EU", cap: "Minsk", cur: "Belarus Rublesi (Br)", fact: "Doğu Avrupa'nın geniş ormanlık ve göllü ülkesidir." },
+            "191": { name: "Hırvatistan", iso2: "hr", flag: "🇭🇷", cont: "EU", cap: "Zagreb", cur: "Euro (€)", fact: "Adriyatik'te binden fazla adaya sahip turizm ülkesi." },
+            "203": { name: "Çekya", iso2: "cz", flag: "🇨🇿", cont: "EU", cap: "Prag", cur: "Çek Korunası (Kč)", fact: "Yüz kuleli şehir Prag ve tarihi kaleleriyle tanınır." },
+            "208": { name: "Danimarka", iso2: "dk", flag: "🇩🇰", cont: "EU", cap: "Kopenhag", cur: "Danimarka Kronu (kr)", fact: "Bisiklet kültürü ve mutlu yaşam endeksiyle ünlüdür." },
+            "233": { name: "Estonya", iso2: "ee", flag: "🇪🇪", cont: "EU", cap: "Tallinn", cur: "Euro (€)", fact: "Dijital devlet hizmetleriyle öncü Baltık ülkesidir." },
+            "246": { name: "Finlandiya", iso2: "fi", flag: "🇫🇮", cont: "EU", cap: "Helsinki", cur: "Euro (€)", fact: "Binlerce gölü, saunası ve kuzey ışıklarıyla bilinir." },
+            "250": { name: "Fransa", iso2: "fr", flag: "🇫🇷", cont: "EU", cap: "Paris", cur: "Euro (€)", fact: "Eyfel Kulesi, sanat müzeleri ve mutfağıyla dünyaca ünlüdür." },
+            "276": { name: "Almanya", iso2: "de", flag: "🇩🇪", cont: "EU", cap: "Berlin", cur: "Euro (€)", fact: "Avrupa'nın en büyük sanayi ve ekonomi merkezlerindendir." },
+            "300": { name: "Yunanistan", iso2: "gr", flag: "🇬🇷", cont: "EU", cap: "Atina", cur: "Euro (€)", fact: "Antik medeniyetin beşiği ve Ege adalarıyla ünlüdür." },
+            "348": { name: "Macaristan", iso2: "hu", flag: "🇭🇺", cont: "EU", cap: "Budapeşte", cur: "Macar Forinti (Ft)", fact: "Tuna Nehri'nin ikiye böldüğü termal kaplıcalar şehri." },
+            "352": { name: "İzlanda", iso2: "is", flag: "🇮🇸", cont: "EU", cap: "Reykjavik", cur: "İzlanda Kronası (kr)", fact: "Buzullar ve volkanlar ülkesi; jeotermal enerji lideri." },
+            "372": { name: "İrlanda", iso2: "ie", flag: "🇮🇪", cont: "EU", cap: "Dublin", cur: "Euro (€)", fact: "Zümrüt Ada olarak bilinen yemyeşil ada ülkesidir." },
+            "380": { name: "İtalya", iso2: "it", flag: "🇮🇹", cont: "EU", cap: "Roma", cur: "Euro (€)", fact: "Çizme şeklindeki yarımada; tarih, sanat ve pizzanın merkezi." },
+            "428": { name: "Letonya", iso2: "lv", flag: "🇱🇻", cont: "EU", cap: "Riga", cur: "Euro (€)", fact: "Baltık Denizi kıyısında mimarisiyle öne çıkar." },
+            "440": { name: "Litvanya", iso2: "lt", flag: "🇱🇹", cont: "EU", cap: "Vilnius", cur: "Euro (€)", fact: "Baltık ülkelerinin en güneyindeki tarihi ülkedir." },
+            "498": { name: "Moldova", iso2: "md", flag: "🇲🇩", cont: "EU", cap: "Kişinev", cur: "Moldova Leyi (L)", fact: "Doğu Avrupa'da geniş bağlarıyla tanınan ülke." },
+            "499": { name: "Karadağ", iso2: "me", flag: "🇲🇪", cont: "EU", cap: "Podgoritsa", cur: "Euro (€)", fact: "Kotor Körfezi ve sarp dağlarıyla ünlü küçük Balkan ülkesi." },
+            "528": { name: "Hollanda", iso2: "nl", flag: "🇳🇱", cont: "EU", cap: "Amsterdam", cur: "Euro (€)", fact: "Kanalları, laleleri ve yel değirmenleriyle tanınır." },
+            "578": { name: "Norveç", iso2: "no", flag: "🇳🇴", cont: "EU", cap: "Oslo", cur: "Norveç Kronu (kr)", fact: "Derin fiyortları ve kuzey ışıklarıyla büyüleyici İskandinav ülkesi." },
+            "616": { name: "Polonya", iso2: "pl", flag: "🇵🇱", cont: "EU", cap: "Varşova", cur: "Polonya Zlotisi (zł)", fact: "Orta Avrupa'da zengin tarihi ve bilim insanlarıyla bilinir." },
+            "620": { name: "Portekiz", iso2: "pt", flag: "🇵🇹", cont: "EU", cap: "Lizbon", cur: "Euro (€)", fact: "Atlantik kıyısında denizcilik ve kaşifler tarihiyle ünlüdür." },
+            "642": { name: "Romanya", iso2: "ro", flag: "🇷🇴", cont: "EU", cap: "Bükreş", cur: "Rumen Leyi (lei)", fact: "Karpat Dağları ve Transilvanya şatolarıyla bilinir." },
+            "688": { name: "Sırbistan", iso2: "rs", flag: "🇷🇸", cont: "EU", cap: "Belgrad", cur: "Sırp Dinarı (дин)", fact: "Tuna ve Sava nehirlerinin birleştiği noktada kuruludur." },
+            "703": { name: "Slovakya", iso2: "sk", flag: "🇸🇰", cont: "EU", cap: "Bratislava", cur: "Euro (€)", fact: "Tatra Dağları ve kaleleriyle bilinen Orta Avrupa ülkesi." },
+            "705": { name: "Slovenya", iso2: "si", flag: "🇸🇮", cont: "EU", cap: "Ljubljana", cur: "Euro (€)", fact: "Yeşil doğası ve Bled Gölü ile öne çıkar." },
+            "724": { name: "İspanya", iso2: "es", flag: "🇪🇸", cont: "EU", cap: "Madrid", cur: "Euro (€)", fact: "Flamenko, güneşli kıyıları ve zengin mimarisiyle tanınır." },
+            "752": { name: "İsveç", iso2: "se", flag: "🇸🇪", cont: "EU", cap: "Stokholm", cur: "İsveç Kronu (kr)", fact: "Nobel Ödülleri'nin verildiği İskandinav ülkesidir." },
+            "756": { name: "İsviçre", iso2: "ch", flag: "🇨🇭", cont: "EU", cap: "Bern", cur: "İsviçre Frangı (CHF)", fact: "Alp Dağları, saatçilik ve çikolatasıyla ünlüdür." },
+            "804": { name: "Ukrayna", iso2: "ua", flag: "🇺🇦", cont: "EU", cap: "Kiev", cur: "Ukrayna Grivnası (₴)", fact: "Avrupa'nın en geniş tarım topraklarına sahip ülkelerindendir." },
+            "807": { name: "Kuzey Makedonya", iso2: "mk", flag: "🇲🇰", cont: "EU", cap: "Üsküp", cur: "Makedon Dinarı (ден)", fact: "Dünyanın en eski göllerinden Ohrid Gölü buradadır." },
+            "826": { name: "Birleşik Krallık", iso2: "gb", flag: "🇬🇧", cont: "EU", cap: "Londra", cur: "İngiliz Sterlini (£)", fact: "İngiltere, İskoçya, Galler ve Kuzey İrlanda'dan oluşan ada ülkesi." },
+            // Asya (ve Avrasya)
+            "004": { name: "Afganistan", iso2: "af", flag: "🇦🇫", cont: "AS", cap: "Kabil", cur: "Afgani (؋)", fact: "Dağlık coğrafyasıyla tarihi İpek Yolu üzerindedir." },
+            "031": { name: "Azerbaycan", iso2: "az", flag: "🇦🇿", cont: "AS", cap: "Bakü", cur: "Azerbaycan Manatı (₼)", fact: "Hazar Denizi kıyısında 'Ateşler Ülkesi' olarak bilinir." },
+            "050": { name: "Bangladeş", iso2: "bd", flag: "🇧🇩", cont: "AS", cap: "Dakka", cur: "Taka (৳)", fact: "Ganj ve Brahmaputra nehirlerinin deltasında yer alır." },
+            "051": { name: "Ermenistan", iso2: "am", flag: "🇦🇲", cont: "AS", cap: "Erivan", cur: "Ermeni Dramı (֏)", fact: "Kafkasya'nın yüksek dağlık ülkelerinden biridir." },
+            "116": { name: "Kamboçya", iso2: "kh", flag: "🇰🇭", cont: "AS", cap: "Phnom Penh", cur: "Kamboçya Rieli (៛)", fact: "Dünyaca ünlü Angkor Wat tapınağına ev sahipliği yapar." },
+            "156": { name: "Çin", iso2: "cn", flag: "🇨🇳", cont: "AS", cap: "Pekin", cur: "Çin Yuanı (¥)", fact: "Çin Seddi ve köklü tarihiyle dünyanın en kalabalık ülkelerinden." },
+            "196": { name: "Kıbrıs", iso2: "cy", flag: "🇨🇾", cont: "AS", cap: "Lefkoşa", cur: "Euro (€)", fact: "Doğu Akdeniz'in stratejik ve güneşli adası." },
+            "268": { name: "Gürcistan", iso2: "ge", flag: "🇬🇪", cont: "AS", cap: "Tiflis", cur: "Gürcistan Larisi (₾)", fact: "Kafkas Dağları eteklerinde yer alan tarihi ülke." },
+            "356": { name: "Hindistan", iso2: "in", flag: "🇮🇳", cont: "AS", cap: "Yeni Delhi", cur: "Hindistan Rupisi (₹)", fact: "Tac Mahal ve çok kültürlü yapısıyla dünyanın en kalabalık ülkesi." },
+            "360": { name: "Endonezya", iso2: "id", flag: "🇮🇩", cont: "AS", cap: "Cakarta", cur: "Endonezya Rupiahı (Rp)", fact: "17 binden fazla adadan oluşan dünyanın en büyük takımada ülkesi." },
+            "364": { name: "İran", iso2: "ir", flag: "🇮🇷", cont: "AS", cap: "Tahran", cur: "İran Riyali (﷼)", fact: "Köklü Pers medeniyeti ve zengin kültürüyle bilinir." },
+            "368": { name: "Irak", iso2: "iq", flag: "🇮🇶", cont: "AS", cap: "Bağdat", cur: "Irak Dinarı (د.ع)", fact: "Dicle ve Fırat nehirlerinin suladığı Mezopotamya'nın kalbi." },
+            "376": { name: "İsrail", iso2: "il", flag: "🇮🇱", cont: "AS", cap: "Kudüs", cur: "Yeni Şekel (₪)", fact: "Doğu Akdeniz kıyısında yer alır." },
+            "392": { name: "Japonya", iso2: "jp", flag: "🇯🇵", cont: "AS", cap: "Tokyo", cur: "Japon Yeni (¥)", fact: "Teknoloji, hızlı trenler ve kiraz çiçekleriyle ünlü ada ülkesi." },
+            "398": { name: "Kazakistan", iso2: "kz", flag: "🇰🇿", cont: "AS", cap: "Astana", cur: "Kazak Tengesi (₸)", fact: "Dünyanın denize kıyısı olmayan en büyük ülkesidir." },
+            "400": { name: "Ürdün", iso2: "jo", flag: "🇯🇴", cont: "AS", cap: "Amman", cur: "Ürdün Dinarı (د.ا)", fact: "Antik Petra şehri bu ülkede yer alır." },
+            "410": { name: "Güney Kore", iso2: "kr", flag: "🇰🇷", cont: "AS", cap: "Seul", cur: "Güney Kore Wonu (₩)", fact: "Teknoloji ve modern pop kültürüyle öne çıkar." },
+            "414": { name: "Kuveyt", iso2: "kw", flag: "🇰🇼", cont: "AS", cap: "Kuveyt", cur: "Kuveyt Dinarı (د.ك)", fact: "Dünyanın en değerli para birimlerinden birine sahiptir." },
+            "417": { name: "Kırgızistan", iso2: "kg", flag: "🇰🇬", cont: "AS", cap: "Bişkek", cur: "Kırgız Somu (сом)", fact: "Tanrı Dağları ve Issık Gölü ile ünlüdür." },
+            "458": { name: "Malezya", iso2: "my", flag: "🇲🇾", cont: "AS", cap: "Kuala Lumpur", cur: "Malezya Ringgiti (RM)", fact: "Petronas İkiz Kuleleri ve tropikal ormanlarıyla bilinir." },
+            "496": { name: "Moğolistan", iso2: "mn", flag: "🇲🇳", cont: "AS", cap: "Ulan Batur", cur: "Moğol Tugriki (₮)", fact: "Geniş bozkırları ve göçebe kültürüyle tanınır." },
+            "524": { name: "Nepal", iso2: "np", flag: "🇳🇵", cont: "AS", cap: "Katmandu", cur: "Nepal Rupisi (₨)", fact: "Dünyanın en yüksek dağı Everest'e ev sahipliği yapar." },
+            "512": { name: "Umman", iso2: "om", flag: "🇴🇲", cont: "AS", cap: "Maskat", cur: "Umman Riyali (ر.ع)", fact: "Arap Yarımadası'nın güneydoğu ucunda yer alır." },
+            "586": { name: "Pakistan", iso2: "pk", flag: "🇵🇰", cont: "AS", cap: "İslamabad", cur: "Pakistan Rupisi (₨)", fact: "İndus Vadisi ve Karakoram Dağları ile bilinir." },
+            "608": { name: "Filipinler", iso2: "ph", flag: "🇵🇭", cont: "AS", cap: "Manila", cur: "Filipin Pesosu (₱)", fact: "Büyük Okyanus'ta 7 binden fazla adadan oluşan ülke." },
+            "634": { name: "Katar", iso2: "qa", flag: "🇶🇦", cont: "AS", cap: "Doha", cur: "Katar Riyali (ر.ق)", fact: "Basra Körfezi'nde modern gökdelenleriyle bilinen yarımada ülkesi." },
+            "643": { name: "Rusya", iso2: "ru", flag: "🇷🇺", cont: "AS", cap: "Moskova", cur: "Rus Rublesi (₽)", fact: "Yüzölçümü bakımından dünyanın en büyük ülkesidir." },
+            "682": { name: "Suudi Arabistan", iso2: "sa", flag: "🇸🇦", cont: "AS", cap: "Riyad", cur: "Suudi Riyali (ر.س)", fact: "Arap Yarımadası'nın en büyük ülkesidir." },
+            "760": { name: "Suriye", iso2: "sy", flag: "🇸🇾", cont: "AS", cap: "Şam", cur: "Suriye Lirası (£)", fact: "Dünyanın en eski yerleşimlerinden biri olan Şam buradadır." },
+            "764": { name: "Tayland", iso2: "th", flag: "🇹🇭", cont: "AS", cap: "Bangkok", cur: "Tayland Bahtı (฿)", fact: "Tropikal plajları ve tarihi tapınaklarıyla ünlüdür." },
+            "784": { name: "Birleşik Arap Emirlikleri", iso2: "ae", flag: "🇦🇪", cont: "AS", cap: "Abu Dabi", cur: "BAE Dirhemi (د.إ)", fact: "Dubai'deki Burj Khalifa dünyanın en yüksek binasıdır." },
+            "792": { name: "Türkiye", iso2: "tr", flag: "🇹🇷", cont: "AS", cap: "Ankara", cur: "Türk Lirası (₺)", fact: "Asya ve Avrupa kıtalarını birleştiren eşsiz bir köprü ülkesidir." },
+            "795": { name: "Türkmenistan", iso2: "tm", flag: "🇹🇲", cont: "AS", cap: "Aşkabat", cur: "Türkmen Manatı (m)", fact: "Karakum Çölü ve beyaz mermerli başkentiyle tanınır." },
+            "860": { name: "Özbekistan", iso2: "uz", flag: "🇺🇿", cont: "AS", cap: "Taşkent", cur: "Özbek Somu (so'm)", fact: "Semerkand ve Buhara gibi tarihi İpek Yolu şehirlerine sahiptir." },
+            "704": { name: "Vietnam", iso2: "vn", flag: "🇻🇳", cont: "AS", cap: "Hanoi", cur: "Vietnam Dongu (₫)", fact: "Ha Long Körfezi ve eşsiz mutfağıyla tanınır." },
+            // Afrika
+            "012": { name: "Cezayir", iso2: "dz", flag: "🇩🇿", cont: "AF", cap: "Cezayir", cur: "Cezayir Dinarı (د.ج)", fact: "Yüzölçümü bakımından Afrika'nın en büyük ülkesidir." },
+            "024": { name: "Angola", iso2: "ao", flag: "🇦🇴", cont: "AF", cap: "Luanda", cur: "Angola Kvanzası (Kz)", fact: "Güneybatı Afrika'da Atlantik kıyısında yer alır." },
+            "180": { name: "Kongo DC", iso2: "cd", flag: "🇨🇩", cont: "AF", cap: "Kinşasa", cur: "Kongo Frangı (FC)", fact: "Afrika'nın yüzölçümü bakımından en büyük ikinci ülkesidir." },
+            "231": { name: "Etiyopya", iso2: "et", flag: "🇪🇹", cont: "AF", cap: "Addis Ababa", cur: "Etiyopya Birri (Br)", fact: "Kahvenin anavatanı olarak bilinen tarihi ülke." },
+            "288": { name: "Gana", iso2: "gh", flag: "🇬🇭", cont: "AF", cap: "Akra", cur: "Gana Sedisi (₵)", fact: "Batı Afrika'da kakao üretimiyle ünlüdür." },
+            "404": { name: "Kenya", iso2: "ke", flag: "🇰🇪", cont: "AF", cap: "Nairobi", cur: "Kenya Şilini (KSh)", fact: "Vahşi yaşam safarileri ve Büyük Rift Vadisi ile ünlüdür." },
+            "434": { name: "Libya", iso2: "ly", flag: "🇱🇾", cont: "AF", cap: "Trablus", cur: "Libya Dinarı (ل.د)", fact: "Akdeniz kıyısında büyük bölümü Sahra Çölü ile kaplıdır." },
+            "450": { name: "Madagaskar", iso2: "mg", flag: "🇲🇬", cont: "AF", cap: "Antananarivo", cur: "Ariary (Ar)", fact: "Lemurlar gibi benzersiz canlılara ev sahipliği yapan ada." },
+            "504": { name: "Fas", iso2: "ma", flag: "🇲🇦", cont: "AF", cap: "Rabat", cur: "Fas Dirhemi (د.م)", fact: "Atlas Dağları ve Marakeş gibi renkli şehirleriyle bilinir." },
+            "566": { name: "Nijerya", iso2: "ng", flag: "🇳🇬", cont: "AF", cap: "Abuja", cur: "Nijerya Nairası (₦)", fact: "Afrika'nın en kalabalık ülkesidir." },
+            "686": { name: "Senegal", iso2: "sn", flag: "🇸🇳", cont: "AF", cap: "Dakar", cur: "CFA Frangı (CFA)", fact: "Afrika kıtasının en batı noktasında yer alır." },
+            "710": { name: "Güney Afrika", iso2: "za", flag: "🇿🇦", cont: "AF", cap: "Pretoria", cur: "Güney Afrika Randı (R)", fact: "Üç farklı başkenti olan ve iki okyanusa kıyısı bulunan ülke." },
+            "729": { name: "Sudan", iso2: "sd", flag: "🇸🇩", cont: "AF", cap: "Hartum", cur: "Sudan Lirası (ج.س)", fact: "Mavi ve Beyaz Nil'in birleştiği noktada kuruludur." },
+            "788": { name: "Tunus", iso2: "tn", flag: "🇹🇳", cont: "AF", cap: "Tunus", cur: "Tunus Dinarı (د.ت)", fact: "Akdeniz kıyısında Antik Kartaca kalıntılarına sahiptir." },
+            "818": { name: "Mısır", iso2: "eg", flag: "🇪🇬", cont: "AF", cap: "Kahire", cur: "Mısır Lirası (E£)", fact: "Nil Nehri ve Antik Piramitleriyle dünyanın en eski medeniyetlerinden." },
+            "834": { name: "Tanzanya", iso2: "tz", flag: "🇹🇿", cont: "AF", cap: "Dodoma", cur: "Tanzanya Şilini (TSh)", fact: "Afrika'nın en yüksek dağı Kilimanjaro buradadır." },
+            // Kuzey Amerika
+            "124": { name: "Kanada", iso2: "ca", flag: "🇨🇦", cont: "NA", cap: "Ottawa", cur: "Kanada Doları (C$)", fact: "Dünyanın en uzun kıyı şeridine sahip ikinci büyük ülkesi." },
+            "192": { name: "Küba", iso2: "cu", flag: "🇨🇺", cont: "NA", cap: "Havana", cur: "Küba Pesosu ($)", fact: "Karayip Denizi'nin en büyük ada ülkesidir." },
+            "214": { name: "Dominik Cumhuriyeti", iso2: "do", flag: "🇩🇴", cont: "NA", cap: "Santo Domingo", cur: "Dominik Pesosu (RD$)", fact: "Tropikal plajları ve merengue müziğiyle tanınır." },
+            "304": { name: "Grönland", iso2: "gl", flag: "🇬🇱", cont: "NA", cap: "Nuuk", cur: "Danimarka Kronu (kr)", fact: "Dünyanın en büyük adasıdır; çoğunluğu buzla kaplıdır." },
+            "320": { name: "Guatemala", iso2: "gt", flag: "🇬🇹", cont: "NA", cap: "Guatemala", cur: "Ketzal (Q)", fact: "Antik Maya uygarlığının önemli kalıntılarına sahiptir." },
+            "484": { name: "Meksika", iso2: "mx", flag: "🇲🇽", cont: "NA", cap: "Meksiko", cur: "Meksika Pesosu ($)", fact: "Maya ve Aztek uygarlıklarının doğduğu renkli ülke." },
+            "591": { name: "Panama", iso2: "pa", flag: "🇵🇦", cont: "NA", cap: "Panama", cur: "Balboa / ABD Doları ($)", fact: "Atlas ve Büyük Okyanus'u bağlayan ünlü kanal buradadır." },
+            "840": { name: "ABD", iso2: "us", flag: "🇺🇸", cont: "NA", cap: "Washington D.C.", cur: "ABD Doları ($)", fact: "50 eyaletten oluşan büyük kıta ölçeğinde bir ülke." },
+            // Güney Amerika
+            "032": { name: "Arjantin", iso2: "ar", flag: "🇦🇷", cont: "SA", cap: "Buenos Aires", cur: "Arjantin Pesosu ($)", fact: "Tango, And Dağları ve Patagonya buzullarıyla ünlüdür." },
+            "068": { name: "Bolivya", iso2: "bo", flag: "🇧🇴", cont: "SA", cap: "Sucre / La Paz", cur: "Boliviano (Bs)", fact: "Dünyanın en büyük tuz düzlüğü Salar de Uyuni buradadır." },
+            "076": { name: "Brezilya", iso2: "br", flag: "🇧🇷", cont: "SA", cap: "Brasilia", cur: "Brezilya Reali (R$)", fact: "Amazon yağmur ormanlarının büyük kısmına ev sahipliği yapar." },
+            "152": { name: "Şili", iso2: "cl", flag: "🇨🇱", cont: "SA", cap: "Santiago", cur: "Şili Pesosu ($)", fact: "And Dağları boyunca uzanan dünyanın en ince ve uzun ülkesi." },
+            "170": { name: "Kolombiya", iso2: "co", flag: "🇨🇴", cont: "SA", cap: "Bogota", cur: "Kolombiya Pesosu ($)", fact: "Hem Pasifik hem Karayip Denizi'ne kıyısı olan kahve ülkesi." },
+            "218": { name: "Ekvador", iso2: "ec", flag: "🇪🇨", cont: "SA", cap: "Kito", cur: "ABD Doları ($)", fact: "Adını Ekvator çizgisinden alır; Galapagos Adaları buradadır." },
+            "600": { name: "Paraguay", iso2: "py", flag: "🇵🇾", cont: "SA", cap: "Asuncion", cur: "Guarani (₲)", fact: "Güney Amerika'nın merkezinde denize kıyısı olmayan ülke." },
+            "604": { name: "Peru", iso2: "pe", flag: "🇵🇪", cont: "SA", cap: "Lima", cur: "Peru Solu (S/)", fact: "İnka İmparatorluğu'nun antik şehri Machu Picchu buradadır." },
+            "858": { name: "Uruguay", iso2: "uy", flag: "🇺🇾", cont: "SA", cap: "Montevideo", cur: "Uruguay Pesosu ($U)", fact: "İlk FIFA Dünya Kupası'na 1930'da ev sahipliği yapmıştır." },
+            "862": { name: "Venezuela", iso2: "ve", flag: "🇻🇪", cont: "SA", cap: "Karakas", cur: "Bolivar (Bs.S)", fact: "Dünyanın en yüksek şelalesi Angel Şelalesi buradadır." },
+            // Okyanusya
+            "036": { name: "Avustralya", iso2: "au", flag: "🇦🇺", cont: "OC", cap: "Canberra", cur: "Avustralya Doları (A$)", fact: "Hem bir ülke hem bir kıta; Büyük Set Resifi'ne sahiptir." },
+            "242": { name: "Fiji", iso2: "fj", flag: "🇫🇯", cont: "OC", cap: "Suva", cur: "Fiji Doları (FJ$)", fact: "Güney Pasifik'te 300'den fazla adadan oluşan cennet ülke." },
+            "554": { name: "Yeni Zelanda", iso2: "nz", flag: "🇳🇿", cont: "OC", cap: "Wellington", cur: "Yeni Zelanda Doları (NZ$)", fact: "İki büyük adadan oluşan eşsiz doğa harikası ülke." },
+            "598": { name: "Papua Yeni Gine", iso2: "pg", flag: "🇵🇬", cont: "OC", cap: "Port Moresby", cur: "Kina (K)", fact: "Dünyanın en fazla dil konuşulan ülkelerinden biridir." }
+        };
+
+        // Oceans & Seas for Learn Mode labels
+        const WATER_BODIES = [
+            { name: "Büyük Okyanus", lon: -155, lat: 4, size: 15 },
+            { name: "Atlas Okyanusu", lon: -38, lat: 20, size: 14 },
+            { name: "Hint Okyanusu", lon: 78, lat: -18, size: 14 },
+            { name: "Arktik Okyanusu", lon: 15, lat: 82, size: 12 },
+            { name: "Akdeniz", lon: 16, lat: 35, size: 10 },
+            { name: "Karadeniz", lon: 34, lat: 43, size: 9 },
+            { name: "Kızıldeniz", lon: 38, lat: 20, size: 9 },
+            { name: "Kuzey Denizi", lon: 3, lat: 56, size: 8.5 },
+            { name: "Baltık Denizi", lon: 19, lat: 58, size: 8.5 },
+            { name: "Hazar Denizi", lon: 51, lat: 42, size: 8.5 },
+            { name: "Arabistan Denizi", lon: 64, lat: 14, size: 10 },
+            { name: "Basra Körfezi", lon: 51, lat: 26.5, size: 8 },
+            { name: "Bengal Körfezi", lon: 89, lat: 14, size: 10 },
+            { name: "Japon Denizi", lon: 135, lat: 40, size: 8.5 },
+            { name: "Güney Çin Denizi", lon: 114, lat: 12, size: 9 },
+            { name: "Meksika Körfezi", lon: -90, lat: 25, size: 9.5 },
+            { name: "Karayip Denizi", lon: -74, lat: 15, size: 10 }
+        ];
+
+        /******************************************************************
+         * 3. GAME STATE & UI REFS
+         ******************************************************************/
+        const state = {
+            mode: 'name',      // 'name' | 'flag' | 'learn'
+            region: 'ALL',     // 'ALL' | 'EU' | 'AS' | 'AF' | 'NA' | 'SA' | 'OC'
+            players: 1,        // 1 | 2
+            playerNames: ['1. Oyuncu', '2. Oyuncu'],
+            rotate2P: true,
+            activePlayer: 0,
+            pStats: [{ score: 0, correct: 0, wrong: 0 }, { score: 0, correct: 0, wrong: 0 }],
+
+            isPlaying: false,
             features: [],
             pool: [],
+            questionIndex: 0,
+            totalQuestions: 15,
             currentTarget: null,
-            wrongAttempts: 0,
             hintActive: false,
             answeredCorrectIds: new Set(),
             flashWrongId: null,
             flashWrongUntil: 0,
             hoveredId: null,
+            selectedLearnId: null,
 
             score: 0,
-            streak: 0,
-            bestStreak: 0,
             correctCount: 0,
             wrongCount: 0,
-            totalQuestions: 15,
-            questionIndex: 0,
+            streak: 0,
             startTime: 0,
-            timerInterval: null,
-
-            activePlayer: 0,
-            playerNames: ['Oyuncu 1', 'Oyuncu 2'],
-            pStats: [
-                { score: 0, correct: 0, wrong: 0 },
-                { score: 0, correct: 0, wrong: 0 }
-            ]
+            timerInterval: null
         };
 
         const ui = {
+            loadingScreen: document.getElementById('loading-screen'),
+            loadingSub: document.getElementById('loading-sub'),
             gameRotator: document.getElementById('game-rotator'),
-            globeContainer: document.getElementById('globe-container'),
-            loading: document.getElementById('loading-overlay'),
             topBar: document.getElementById('top-bar'),
             hudStats: document.getElementById('hud-stats'),
             qWrapper: document.getElementById('question-wrapper'),
-            qPlayerBadge: document.getElementById('q-player-badge'),
-            qLabel: document.getElementById('q-label'),
-            qTargetText: document.getElementById('q-target-text'),
-            qSubtext: document.getElementById('q-subtext'),
             qFlagBox: document.getElementById('q-flag-box'),
-            qFlagImg: document.getElementById('q-flag-img'),
             qFlagEmoji: document.getElementById('q-flag-emoji'),
+            qTurnBadge: document.getElementById('q-turn-badge'),
+            qSubtitle: document.getElementById('q-subtitle'),
+            qTitle: document.getElementById('q-title'),
+            learnCard: document.getElementById('learn-card'),
+            lcFlagEmoji: document.getElementById('lc-flag-emoji'),
+            lcName: document.getElementById('lc-name'),
+            lcCont: document.getElementById('lc-cont'),
+            lcCapital: document.getElementById('lc-capital'),
+            lcCurrency: document.getElementById('lc-currency'),
+            lcFact: document.getElementById('lc-fact'),
             toastContainer: document.getElementById('toast-container'),
             menuModal: document.getElementById('menu-modal'),
             summaryModal: document.getElementById('summary-modal'),
-            playerNamesWrap: document.getElementById('player-names-wrap'),
+            playersSection: document.getElementById('players-section'),
+            p2Options: document.getElementById('p2-options'),
             inputP1Name: document.getElementById('input-p1-name'),
             inputP2Name: document.getElementById('input-p2-name'),
-            rotateOptWrap: document.getElementById('rotate-option-wrap'),
             chkRotate2P: document.getElementById('chk-rotate-2p')
         };
 
-        // Load saved player names from localStorage
+        // Load saved player names
         try {
-            const savedP1 = localStorage.getItem('db_p1_name');
-            const savedP2 = localStorage.getItem('db_p2_name');
-            if (savedP1) ui.inputP1Name.value = savedP1;
-            if (savedP2) ui.inputP2Name.value = savedP2;
+            const sp1 = localStorage.getItem('db_p1_name');
+            const sp2 = localStorage.getItem('db_p2_name');
+            if (sp1) ui.inputP1Name.value = sp1;
+            if (sp2) ui.inputP2Name.value = sp2;
         } catch (_) {}
 
-        function getPlayerName(idx) {
-            return state.playerNames[idx] || (idx === 0 ? 'Oyuncu 1' : 'Oyuncu 2');
+        function showToast(msg, type = 'info') {
+            const colors = {
+                success: 'border-emerald-400/40 bg-emerald-950/75 text-emerald-200',
+                error: 'border-rose-400/40 bg-rose-950/75 text-rose-200',
+                warn: 'border-amber-400/40 bg-amber-950/75 text-amber-200',
+                info: 'border-sky-400/35 bg-slate-950/80 text-sky-200'
+            };
+            const el = document.createElement('div');
+            el.className = `toast-item glass rounded-2xl px-4 py-2 text-xs sm:text-sm font-semibold border ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            ui.toastContainer.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 1900);
         }
 
-        /**************************************************************
-         * 4. CANVAS & 3D GLOBE RENDERING (D3 Orthographic)
-         **************************************************************/
+        function isRotated() {
+            return ui.gameRotator.classList.contains('rotated-180');
+        }
+
+        /******************************************************************
+         * 4. 3D GLOBE ENGINE (D3 Orthographic + Canvas)
+         ******************************************************************/
         const canvas = document.getElementById('globe-canvas');
         const ctx = canvas.getContext('2d');
         const projection = d3.geoOrthographic().clipAngle(90).precision(0.4);
         const path = d3.geoPath(projection, ctx);
         const graticule = d3.geoGraticule10();
 
-        let width = 800;
-        let height = 600;
-        let baseScale = 250;
-        let currentScale = 250;
-        let currentRotate = [-25, -22, 0];
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let baseScale = Math.min(width, height) * 0.42;
+        let currentScale = baseScale;
+        let currentRotate = [-22, -22, 0];
+
         let isDragging = false;
         let dragMoved = false;
         let lastPos = [0, 0];
-        let velocity = [0, 0];
-        let inertiaId = null;
         let transitionAnim = null;
 
-        function resizeCanvas() {
-            const rect = ui.globeContainer.getBoundingClientRect();
-            const w = Math.max(200, Math.floor(rect.width || window.innerWidth));
-            const h = Math.max(200, Math.floor(rect.height || window.innerHeight));
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        function clampRotation(rot) {
+            const b = REGION_BOUNDS[state.region];
+            let lon = rot[0];
+            let lat = Math.max(-85, Math.min(85, rot[1]));
+            if (b) {
+                lon = Math.max(b.lonMin, Math.min(b.lonMax, lon));
+                lat = Math.max(b.latMin, Math.min(b.latMax, lat));
+            }
+            return [lon, lat, 0];
+        }
 
-            const oldBase = baseScale;
-            width = w;
-            height = h;
-            canvas.width = Math.floor(w * dpr);
-            canvas.height = Math.floor(h * dpr);
-            canvas.style.width = w + 'px';
-            canvas.style.height = h + 'px';
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            baseScale = Math.min(w, h) * 0.42;
-            const ratio = oldBase > 0 ? (currentScale / oldBase) : 1;
-            currentScale = Math.max(baseScale * 0.75, baseScale * ratio);
+            const oldBase = baseScale || 1;
+            baseScale = Math.min(width, height) * (width < 640 ? 0.43 : 0.40);
+            const ratio = currentScale / oldBase;
+            currentScale = Math.max(baseScale * 0.75, Math.min(baseScale * 5.0, baseScale * (isFinite(ratio) ? ratio : 1)));
 
-            projection
-                .translate([w / 2, h / 2])
-                .scale(currentScale)
-                .rotate(currentRotate);
-
+            projection.translate([width / 2, height / 2]).scale(currentScale).rotate(currentRotate);
             renderGlobe();
         }
 
         function renderGlobe() {
-            if (!ctx || !width || !height) return;
             ctx.clearRect(0, 0, width, height);
-
+            const now = performance.now();
+            const isFlashingWrong = state.flashWrongId && now < state.flashWrongUntil;
             const cx = width / 2;
             const cy = height / 2;
-            const r = currentScale;
 
-            // Outer subtle atmospheric glow
-            const atmo = ctx.createRadialGradient(cx, cy, r * 0.92, cx, cy, r * 1.14);
-            atmo.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-            atmo.addColorStop(0.55, 'rgba(14, 165, 233, 0.08)');
-            atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = atmo;
-            ctx.beginPath();
-            ctx.arc(cx, cy, r * 1.14, 0, Math.PI * 2);
-            ctx.fill();
+            // Sphere ocean gradient
+            const grad = ctx.createRadialGradient(
+                cx - currentScale * 0.3, cy - currentScale * 0.3, currentScale * 0.08,
+                cx, cy, currentScale
+            );
+            grad.addColorStop(0, '#0e2847');
+            grad.addColorStop(0.65, '#07172b');
+            grad.addColorStop(1, '#020813');
 
-            // Ocean sphere (OLED deep navy-black gradient)
-            const ocean = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
-            ocean.addColorStop(0, '#0f2744');
-            ocean.addColorStop(0.65, '#071426');
-            ocean.addColorStop(1, '#02060d');
             ctx.beginPath();
             path({ type: 'Sphere' });
-            ctx.fillStyle = ocean;
+            ctx.fillStyle = grad;
             ctx.fill();
 
-            // Graticule grid
+            // Subtle graticule lines
             ctx.beginPath();
             path(graticule);
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+            ctx.strokeStyle = 'rgba(148, 197, 255, 0.07)';
             ctx.lineWidth = 0.6;
             ctx.stroke();
 
-            const now = performance.now();
-            const isFlashingWrong = state.flashWrongId && now < state.flashWrongUntil;
-
-            // Countries
+            // Draw countries
             for (let i = 0; i < state.features.length; i++) {
                 const f = state.features[i];
                 const info = COUNTRY_DB[f.id];
-                const inRegion = !info ? false : (state.region === 'ALL' || info.cont === state.region);
+                const inRegion = info ? (state.region === 'ALL' || info.cont === state.region) : false;
 
-                let fill = inRegion ? '#1f334a' : '#111827';
-                let stroke = inRegion ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)';
+                let fill = inRegion ? '#1d344f' : '#0f172a';
+                let stroke = inRegion ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)';
                 let lw = 0.65;
 
-                if (state.answeredCorrectIds.has(f.id)) {
+                if (state.mode === 'learn' && state.selectedLearnId === f.id) {
+                    fill = '#0ea5e9';
+                    stroke = '#bae6fd';
+                    lw = 1.4;
+                } else if (state.answeredCorrectIds.has(f.id)) {
                     fill = '#059669';
                     stroke = '#6ee7b7';
                     lw = 0.9;
                 } else if (isFlashingWrong && f.id === state.flashWrongId) {
                     fill = '#dc2626';
                     stroke = '#fca5a5';
-                    lw = 1.2;
+                    lw = 1.3;
                 } else if (state.hintActive && state.currentTarget && f.id === state.currentTarget.id) {
-                    const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
-                    fill = pulse > 0.5 ? '#f59e0b' : '#d97706';
+                    const pulse = Math.sin(now * 0.008) > 0;
+                    fill = pulse ? '#f59e0b' : '#b45309';
                     stroke = '#fde68a';
                     lw = 1.4;
                 } else if (state.hoveredId && f.id === state.hoveredId && state.isPlaying) {
@@ -753,97 +752,127 @@
                 ctx.stroke();
             }
 
-            // Crisp sphere rim
+            // Learn Mode labels: Oceans/Seas & Country Names + Flags
+            if (state.isPlaying && state.mode === 'learn') {
+                const centerLonLat = projection.invert([cx, cy]);
+                const zoomRatio = currentScale / Math.max(baseScale, 1);
+
+                // Water bodies (italic labels)
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                for (let i = 0; i < WATER_BODIES.length; i++) {
+                    const wb = WATER_BODIES[i];
+                    if (d3.geoDistance([wb.lon, wb.lat], centerLonLat) > Math.PI / 2 - 0.14) continue;
+                    const p = projection([wb.lon, wb.lat]);
+                    if (!p) continue;
+                    const fSize = Math.max(8, Math.min(16, wb.size * (0.72 + zoomRatio * 0.24)));
+                    ctx.font = `italic 500 ${fSize}px Inter, sans-serif`;
+                    ctx.fillStyle = 'rgba(186, 230, 253, 0.56)';
+                    ctx.fillText(wb.name, p[0], p[1]);
+                }
+                ctx.restore();
+
+                // Country labels + flag emoji
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const minArea = zoomRatio >= 2.2 ? 120 : (zoomRatio >= 1.5 ? 360 : 880);
+                for (let i = 0; i < state.features.length; i++) {
+                    const f = state.features[i];
+                    const info = COUNTRY_DB[f.id];
+                    if (!info) continue;
+                    if (state.region !== 'ALL' && info.cont !== state.region) continue;
+                    const area = path.area(f);
+                    if (area < minArea && state.selectedLearnId !== f.id) continue;
+                    const c = f._centroid || (f._centroid = d3.geoCentroid(f));
+                    if (d3.geoDistance(c, centerLonLat) > Math.PI / 2 - 0.08) continue;
+                    const p = projection(c);
+                    if (!p) continue;
+
+                    const fSize = Math.max(8, Math.min(13, Math.sqrt(area) * 0.16 + 5));
+                    ctx.font = `600 ${fSize}px Inter, sans-serif`;
+                    const label = `${info.flag} ${info.name}`;
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = 'rgba(2, 6, 13, 0.85)';
+                    ctx.strokeText(label, p[0], p[1]);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillText(label, p[0], p[1]);
+                }
+                ctx.restore();
+            }
+
+            // Crisp glowing rim
             ctx.beginPath();
             path({ type: 'Sphere' });
-            ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
-            ctx.lineWidth = 1.1;
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.28)';
+            ctx.lineWidth = 1.2;
             ctx.stroke();
+
+            if (isFlashingWrong || (state.hintActive && state.isPlaying)) {
+                requestAnimationFrame(renderGlobe);
+            }
         }
 
-        function animateTo(targetRotate, targetScale, duration = 650) {
+        function animateTo(targetRotate, targetScale, duration = 520) {
             if (transitionAnim) { cancelAnimationFrame(transitionAnim); transitionAnim = null; }
-            if (inertiaId) { cancelAnimationFrame(inertiaId); inertiaId = null; }
-
-            const startRotate = [...currentRotate];
-            const startScale = currentScale;
-            const rInterp = d3.interpolate(startRotate, targetRotate);
-            const sInterp = d3.interpolateNumber(startScale, targetScale);
+            const rInterp = d3.interpolate([...currentRotate], clampRotation(targetRotate));
+            const sInterp = d3.interpolateNumber(currentScale, Math.max(baseScale * 0.75, Math.min(baseScale * 5.0, targetScale)));
             const t0 = performance.now();
 
             const step = (now) => {
-                const raw = Math.min(1, (now - t0) / duration);
-                const ease = 1 - Math.pow(1 - raw, 3);
+                const t = Math.min(1, (now - t0) / duration);
+                const ease = 1 - Math.pow(1 - t, 3);
                 currentRotate = rInterp(ease);
                 currentScale = sInterp(ease);
                 projection.rotate(currentRotate).scale(currentScale);
                 renderGlobe();
-                if (raw < 1) {
-                    transitionAnim = requestAnimationFrame(step);
-                } else {
-                    transitionAnim = null;
-                }
+                if (t < 1) transitionAnim = requestAnimationFrame(step);
+                else transitionAnim = null;
             };
             transitionAnim = requestAnimationFrame(step);
         }
 
         function focusRegion(regionKey) {
-            const v = REGION_VIEWS[regionKey] || REGION_VIEWS.ALL;
-            animateTo([...v.rotate], Math.min(baseScale * 4.5, baseScale * v.scaleMult), 700);
+            const view = REGION_VIEWS[regionKey] || REGION_VIEWS.ALL;
+            animateTo(view.rotate, baseScale * view.scaleMult, 580);
         }
 
-        function focusCountry(feature, scaleMult = 1.8) {
-            try {
-                const [lon, lat] = d3.geoCentroid(feature);
-                if (!Number.isNaN(lon) && !Number.isNaN(lat)) {
-                    const targetScale = Math.max(currentScale, baseScale * scaleMult);
-                    animateTo([-lon, -lat, 0], Math.min(baseScale * 5.0, targetScale), 650);
-                }
-            } catch (_) {}
-        }
-
-        function fxLoop() {
-            const now = performance.now();
-            if ((state.flashWrongId && now < state.flashWrongUntil) || (state.hintActive && state.currentTarget)) {
-                renderGlobe();
-            } else if (state.flashWrongId && now >= state.flashWrongUntil) {
-                state.flashWrongId = null;
-                renderGlobe();
-            }
-            requestAnimationFrame(fxLoop);
-        }
-
-        /**************************************************************
-         * 5. POINTER EVENTS (180° Aware Drag & Hit-Testing)
-         **************************************************************/
-        function isRotated() {
-            return ui.gameRotator.classList.contains('rotated-180');
+        function focusCountry(feature, scaleMult = 2.1) {
+            const c = feature._centroid || (feature._centroid = d3.geoCentroid(feature));
+            animateTo([-c[0], -c[1], 0], baseScale * scaleMult, 520);
         }
 
         function getCanvasPoint(e) {
-            const rect = ui.globeContainer.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            return isRotated() ? [width - x, height - y] : [x, y];
+            const rect = canvas.getBoundingClientRect();
+            const relX = e.clientX - rect.left;
+            const relY = e.clientY - rect.top;
+            // Account for 180° CSS rotation when hitting canvas coordinates
+            if (isRotated()) {
+                return [width - relX, height - relY];
+            }
+            return [relX, relY];
         }
 
         function findCountryAt(x, y) {
             const coords = projection.invert([x, y]);
-            if (!coords) return null;
-            for (let i = state.features.length - 1; i >= 0; i--) {
+            if (!coords || isNaN(coords[0]) || isNaN(coords[1])) return null;
+            const center = projection.invert([width / 2, height / 2]);
+            if (d3.geoDistance(coords, center) > Math.PI / 2) return null;
+
+            for (let i = 0; i < state.features.length; i++) {
                 const f = state.features[i];
                 if (d3.geoContains(f, coords)) return f;
             }
             return null;
         }
 
+        // Stabilized 1:1 Pointer Dragging (NO runaway inertia!)
         canvas.addEventListener('pointerdown', (e) => {
             if (transitionAnim) { cancelAnimationFrame(transitionAnim); transitionAnim = null; }
-            if (inertiaId) { cancelAnimationFrame(inertiaId); inertiaId = null; }
             isDragging = true;
             dragMoved = false;
             lastPos = [e.clientX, e.clientY];
-            velocity = [0, 0];
             try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
         });
 
@@ -857,13 +886,15 @@
                 const dx = isRotated() ? -rawDx : rawDx;
                 const dy = isRotated() ? -rawDy : rawDy;
 
-                const sens = 0.35 * (baseScale / Math.max(currentScale, 1));
-                currentRotate[0] += dx * sens;
-                currentRotate[1] = Math.max(-85, Math.min(85, currentRotate[1] - dy * sens));
+                // Zoom-proportional 1:1 sensitivity
+                const sens = Math.min(0.42, 0.28 * (baseScale / Math.max(currentScale, 1)));
+                currentRotate = clampRotation([
+                    currentRotate[0] + dx * sens,
+                    currentRotate[1] - dy * sens,
+                    0
+                ]);
                 projection.rotate(currentRotate);
                 renderGlobe();
-
-                velocity = [dx * sens, -dy * sens];
                 lastPos = [e.clientX, e.clientY];
             } else if (state.isPlaying && e.pointerType === 'mouse') {
                 const [x, y] = getCanvasPoint(e);
@@ -880,178 +911,100 @@
             if (!isDragging) return;
             isDragging = false;
             try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
-
             if (!dragMoved && state.isPlaying) {
                 const [x, y] = getCanvasPoint(e);
                 const hit = findCountryAt(x, y);
-                if (hit) handleCountryClick(hit);
-            } else if (Math.hypot(velocity[0], velocity[1]) > 0.25) {
-                const decay = () => {
-                    velocity[0] *= 0.92;
-                    velocity[1] *= 0.92;
-                    currentRotate[0] += velocity[0];
-                    currentRotate[1] = Math.max(-85, Math.min(85, currentRotate[1] + velocity[1]));
-                    projection.rotate(currentRotate);
-                    renderGlobe();
-                    if (Math.hypot(velocity[0], velocity[1]) > 0.08) inertiaId = requestAnimationFrame(decay);
-                    else inertiaId = null;
-                };
-                inertiaId = requestAnimationFrame(decay);
+                if (hit) {
+                    if (state.mode === 'learn') openLearnCard(hit);
+                    else handleCountryClick(hit);
+                }
             }
         });
 
+        canvas.addEventListener('pointercancel', () => { isDragging = false; });
+
         canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
-            const factor = e.deltaY < 0 ? 1.15 : 0.87;
-            currentScale = Math.max(baseScale * 0.75, Math.min(baseScale * 6.5, currentScale * factor));
+            const factor = e.deltaY < 0 ? 1.12 : 0.89;
+            currentScale = Math.max(baseScale * 0.75, Math.min(baseScale * 5.0, currentScale * factor));
             projection.scale(currentScale);
             renderGlobe();
         }, { passive: false });
 
-        /**************************************************************
-         * 6. GAME LOGIC & UI
-         **************************************************************/
-        function showToast(msg, type = 'info') {
-            const colors = {
-                success: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
-                error: 'bg-red-500/20 border-red-400/40 text-red-200',
-                info: 'bg-sky-500/20 border-sky-400/40 text-sky-200',
-                warn: 'bg-amber-500/20 border-amber-400/40 text-amber-200'
-            };
-            ui.toastContainer.innerHTML = `<div class="glass ${colors[type] || colors.info} px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold animate-in shadow-lg">${msg}</div>`;
-            clearTimeout(showToast._t);
-            showToast._t = setTimeout(() => { ui.toastContainer.innerHTML = ''; }, 2400);
+        window.addEventListener('resize', resizeCanvas);
+
+        /******************************************************************
+         * 5. GAME LOGIC
+         ******************************************************************/
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
         }
 
         function updateHUD() {
-            if (state.players === 1) {
-                const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
-                const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
-                const ss = String(elapsed % 60).padStart(2, '0');
+            if (state.mode === 'learn') {
                 ui.hudStats.innerHTML = `
-                    <div class="flex items-center gap-1.5"><span class="text-zinc-400">Skor</span><span class="font-bold text-emerald-400">${state.score}</span></div>
-                    <div class="w-px h-3.5 bg-white/15"></div>
-                    <div class="flex items-center gap-1.5"><span class="text-zinc-400">Seri</span><span class="font-bold text-amber-400">🔥${state.streak}</span></div>
-                    <div class="w-px h-3.5 bg-white/15 hidden sm:block"></div>
-                    <div class="hidden sm:flex items-center gap-1.5"><span class="text-zinc-400">Soru</span><span class="font-bold">${state.questionIndex}/${state.totalQuestions}</span></div>
-                    <div class="w-px h-3.5 bg-white/15"></div>
-                    <div class="font-mono text-zinc-200">${mm}:${ss}</div>
+                    <span class="text-sky-300 font-bold">🧭 Öğrenme</span>
+                    <span class="w-px h-3.5 bg-white/15"></span>
+                    <span class="text-zinc-300 text-xs">${REGION_NAMES[state.region]}</span>
                 `;
-            } else {
-                const p0Active = state.activePlayer === 0;
-                const p1Label = getPlayerName(0);
-                const p2Label = getPlayerName(1);
-                ui.hudStats.innerHTML = `
-                    <div class="flex items-center gap-1 max-w-[95px] ${p0Active ? 'text-emerald-400 font-bold' : 'text-zinc-400'}"><span class="truncate">${p1Label}:</span><span>${state.pStats[0].score}</span></div>
-                    <div class="text-[11px] text-zinc-500 font-medium shrink-0">${state.questionIndex}/${state.totalQuestions}</div>
-                    <div class="flex items-center gap-1 max-w-[95px] ${!p0Active ? 'text-sky-400 font-bold' : 'text-zinc-400'}"><span class="truncate">${p2Label}:</span><span>${state.pStats[1].score}</span></div>
-                `;
-            }
-        }
-
-        function startGame() {
-            sfx.playClick();
-            const p1Val = (ui.inputP1Name.value || '').trim();
-            const p2Val = (ui.inputP2Name.value || '').trim();
-            state.playerNames = [p1Val || 'Oyuncu 1', p2Val || 'Oyuncu 2'];
-            try {
-                if (p1Val) localStorage.setItem('db_p1_name', p1Val);
-                else localStorage.removeItem('db_p1_name');
-                if (p2Val) localStorage.setItem('db_p2_name', p2Val);
-                else localStorage.removeItem('db_p2_name');
-            } catch (_) {}
-
-            const filtered = state.features.filter(f => {
-                const info = COUNTRY_DB[f.id];
-                if (!info) return false;
-                return state.region === 'ALL' || info.cont === state.region;
-            });
-            if (filtered.length === 0) {
-                showToast('Bu bölgede ülke bulunamadı', 'error');
                 return;
             }
-            state.pool = d3.shuffle([...filtered]);
-            state.totalQuestions = Math.min(state.players === 2 ? 12 : 15, state.pool.length);
-            state.questionIndex = 0;
-            state.answeredCorrectIds.clear();
-            state.flashWrongId = null;
-            state.hintActive = false;
-
-            state.score = 0;
-            state.streak = 0;
-            state.bestStreak = 0;
-            state.correctCount = 0;
-            state.wrongCount = 0;
-            state.activePlayer = 0;
-            state.pStats = [
-                { score: 0, correct: 0, wrong: 0 },
-                { score: 0, correct: 0, wrong: 0 }
-            ];
-            state.rotate2P = ui.chkRotate2P.checked;
-            state.isPlaying = true;
-            state.startTime = Date.now();
-
-            ui.menuModal.classList.add('hidden');
-            ui.summaryModal.classList.add('hidden');
-            ui.topBar.classList.remove('hidden');
-            ui.qWrapper.classList.remove('hidden');
-
-            if (state.timerInterval) clearInterval(state.timerInterval);
-            state.timerInterval = setInterval(updateHUD, 1000);
-
-            focusRegion(state.region);
-            nextQuestion();
+            const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+            if (state.players === 1) {
+                ui.hudStats.innerHTML = `
+                    <span class="text-emerald-300 font-bold">${state.score} <span class="text-[10px] text-zinc-400">P</span></span>
+                    <span class="w-px h-3.5 bg-white/15"></span>
+                    <span class="text-zinc-200 font-semibold">${Math.min(state.questionIndex + 1, state.totalQuestions)}/${state.totalQuestions}</span>
+                    <span class="w-px h-3.5 bg-white/15"></span>
+                    <span class="text-sky-300 font-mono text-xs">${formatTime(elapsed)}</span>
+                `;
+            } else {
+                const p1Cls = state.activePlayer === 0 ? 'text-sky-300 font-extrabold underline underline-offset-4' : 'text-zinc-400';
+                const p2Cls = state.activePlayer === 1 ? 'text-sky-300 font-extrabold underline underline-offset-4' : 'text-zinc-400';
+                ui.hudStats.innerHTML = `
+                    <span class="${p1Cls} truncate max-w-[78px]">${state.playerNames[0]}: ${state.pStats[0].score}</span>
+                    <span class="w-px h-3.5 bg-white/15"></span>
+                    <span class="${p2Cls} truncate max-w-[78px]">${state.playerNames[1]}: ${state.pStats[1].score}</span>
+                `;
+            }
         }
 
         function nextQuestion() {
-            if (state.questionIndex >= state.totalQuestions || state.pool.length === 0) {
+            if (state.questionIndex >= state.totalQuestions || state.questionIndex >= state.pool.length) {
                 endGame();
                 return;
             }
-            state.currentTarget = state.pool.pop();
-            state.questionIndex++;
-            state.wrongAttempts = 0;
+            state.currentTarget = state.pool[state.questionIndex];
             state.hintActive = false;
             const info = COUNTRY_DB[state.currentTarget.id];
 
             if (state.players === 2) {
-                const isP2 = state.activePlayer === 1;
-                ui.qPlayerBadge.classList.remove('hidden');
-                ui.qPlayerBadge.textContent = `Sıra: ${getPlayerName(state.activePlayer)}`;
-                ui.qPlayerBadge.className = isP2
-                    ? 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30'
-                    : 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
-
-                if (state.rotate2P && isP2) {
-                    ui.gameRotator.classList.add('rotated-180');
-                } else {
-                    ui.gameRotator.classList.remove('rotated-180');
+                state.activePlayer = state.questionIndex % 2;
+                const shouldRotate = state.rotate2P && state.activePlayer === 1;
+                ui.gameRotator.classList.toggle('rotated-180', shouldRotate);
+                ui.qTurnBadge.classList.remove('hidden');
+                ui.qTurnBadge.textContent = `Sıra: ${state.playerNames[state.activePlayer]}`;
+                if (state.questionIndex > 0) {
+                    sfx.turnSwitch();
+                    showToast(`Sıra: ${state.playerNames[state.activePlayer]}`, 'info');
                 }
             } else {
-                ui.qPlayerBadge.classList.add('hidden');
                 ui.gameRotator.classList.remove('rotated-180');
+                ui.qTurnBadge.classList.add('hidden');
             }
 
             if (state.mode === 'flag') {
                 ui.qFlagBox.classList.remove('hidden');
-                ui.qFlagImg.classList.remove('hidden');
-                ui.qFlagEmoji.classList.add('hidden');
-                ui.qFlagEmoji.textContent = isoToFlagEmoji(info.iso2);
-                ui.qFlagImg.src = `https://flagcdn.com/w160/${info.iso2}.png`;
-                ui.qFlagImg.onerror = () => {
-                    ui.qFlagImg.classList.add('hidden');
-                    ui.qFlagEmoji.classList.remove('hidden');
-                };
-                ui.qLabel.textContent = 'Bayrak Modu';
-                ui.qTargetText.textContent = 'Bu hangi ülke?';
-                ui.qSubtext.textContent = `${REGION_NAMES[info.cont] || ''} bölgesinde bul`;
+                ui.qFlagEmoji.textContent = info.flag;
+                ui.qTitle.textContent = 'Bu bayrak hangi ülke?';
+                ui.qSubtitle.textContent = `${REGION_NAMES[info.cont]} • Haritada tıkla`;
             } else {
                 ui.qFlagBox.classList.add('hidden');
-                ui.qLabel.textContent = 'İsim Modu';
-                ui.qTargetText.textContent = info.name;
-                ui.qSubtext.textContent = `${REGION_NAMES[info.cont] || ''} bölgesinde tıkla`;
+                ui.qTitle.textContent = info.name;
+                ui.qSubtitle.textContent = `${REGION_NAMES[info.cont]} • Haritada bul`;
             }
-
             updateHUD();
             renderGlobe();
         }
@@ -1062,131 +1015,178 @@
             const targetInfo = COUNTRY_DB[state.currentTarget.id];
 
             if (feature.id === state.currentTarget.id) {
-                sfx.playCorrect();
+                sfx.correct();
+                const pts = state.hintActive ? 5 : 10;
                 state.answeredCorrectIds.add(feature.id);
-                const pts = Math.max(40, 100 - state.wrongAttempts * 25 - (state.hintActive ? 30 : 0));
-
                 if (state.players === 1) {
                     state.score += pts;
-                    state.streak++;
-                    state.bestStreak = Math.max(state.bestStreak, state.streak);
                     state.correctCount++;
+                    state.streak++;
                 } else {
                     state.pStats[state.activePlayer].score += pts;
                     state.pStats[state.activePlayer].correct++;
                 }
-
-                showToast(`✓ Doğru! ${targetInfo.name} (+${pts})`, 'success');
-                focusCountry(feature, 1.85);
-                updateHUD();
-
-                setTimeout(() => {
-                    if (state.players === 2) {
-                        state.activePlayer = 1 - state.activePlayer;
-                        sfx.playTurn();
-                        showToast(`Sıra: ${getPlayerName(state.activePlayer)}`, 'info');
-                    }
-                    nextQuestion();
-                }, 1100);
+                showToast(`Doğru! ${targetInfo.flag} ${targetInfo.name} (+${pts})`, 'success');
+                state.questionIndex++;
+                setTimeout(nextQuestion, 600);
             } else {
-                sfx.playWrong();
-                state.wrongAttempts++;
+                sfx.wrong();
                 state.flashWrongId = feature.id;
-                state.flashWrongUntil = performance.now() + 650;
-
+                state.flashWrongUntil = performance.now() + 550;
                 if (state.players === 1) {
-                    state.streak = 0;
                     state.wrongCount++;
+                    state.streak = 0;
                 } else {
                     state.pStats[state.activePlayer].wrong++;
                 }
-
-                const clickedName = clickedInfo ? clickedInfo.name : 'Diğer bölge';
-                showToast(`✕ Yanlış (${clickedName})`, 'error');
-                updateHUD();
-
-                if (state.wrongAttempts >= 3 && !state.hintActive) {
-                    triggerHint();
-                }
+                const wrongName = clickedInfo ? clickedInfo.name : 'Burası değil';
+                showToast(`Yanlış! Tıkladığın: ${wrongName}`, 'error');
+                renderGlobe();
             }
+            updateHUD();
         }
 
-        function triggerHint() {
-            if (!state.currentTarget) return;
-            sfx.playClick();
-            state.hintActive = true;
-            const info = COUNTRY_DB[state.currentTarget.id];
-            showToast(`İpucu: "${info.name[0]}..." (${REGION_NAMES[info.cont]})`, 'warn');
-            focusCountry(state.currentTarget, 2.05);
+        function openLearnCard(feature) {
+            const info = COUNTRY_DB[feature.id];
+            if (!info) return;
+            sfx.click();
+            state.selectedLearnId = feature.id;
+            ui.lcFlagEmoji.textContent = info.flag;
+            ui.lcName.textContent = info.name;
+            ui.lcCont.textContent = REGION_NAMES[info.cont] || 'Dünya';
+            ui.lcCapital.textContent = info.cap || '—';
+            ui.lcCurrency.textContent = info.cur || '—';
+            ui.lcFact.textContent = info.fact || `${REGION_NAMES[info.cont]} bölgesinde yer alan bir ülke.`;
+            ui.learnCard.classList.remove('hidden');
+            focusCountry(feature, Math.max(1.85, currentScale / baseScale));
             renderGlobe();
+        }
+
+        function startGame() {
+            sfx.click();
+            const p1Val = ui.inputP1Name.value.trim();
+            const p2Val = ui.inputP2Name.value.trim();
+            state.playerNames = [p1Val || '1. Oyuncu', p2Val || '2. Oyuncu'];
+            try {
+                if (p1Val) localStorage.setItem('db_p1_name', p1Val);
+                else localStorage.removeItem('db_p1_name');
+                if (p2Val) localStorage.setItem('db_p2_name', p2Val);
+                else localStorage.removeItem('db_p2_name');
+            } catch (_) {}
+
+            state.isPlaying = true;
+            state.answeredCorrectIds.clear();
+            state.flashWrongId = null;
+            state.hintActive = false;
+            state.selectedLearnId = null;
+            state.rotate2P = ui.chkRotate2P.checked;
+
+            ui.menuModal.classList.add('hidden');
+            ui.summaryModal.classList.add('hidden');
+            ui.topBar.classList.remove('hidden');
+            ui.learnCard.classList.add('hidden');
+            ui.gameRotator.classList.remove('rotated-180');
+
+            if (state.timerInterval) clearInterval(state.timerInterval);
+
+            if (state.mode === 'learn') {
+                ui.qWrapper.classList.add('hidden');
+                updateHUD();
+                focusRegion(state.region);
+                showToast('Bir ülkeye dokunarak başkent ve para birimini gör', 'info');
+                return;
+            }
+
+            const filtered = state.features.filter(f => {
+                const info = COUNTRY_DB[f.id];
+                return info && (state.region === 'ALL' || info.cont === state.region);
+            });
+            if (filtered.length === 0) {
+                showToast('Bu bölgede ülke bulunamadı', 'error');
+                return;
+            }
+
+            state.pool = d3.shuffle([...filtered]);
+            state.totalQuestions = Math.min(state.players === 2 ? 12 : 15, state.pool.length);
+            state.questionIndex = 0;
+            state.score = 0;
+            state.correctCount = 0;
+            state.wrongCount = 0;
+            state.streak = 0;
+            state.activePlayer = 0;
+            state.pStats = [{ score: 0, correct: 0, wrong: 0 }, { score: 0, correct: 0, wrong: 0 }];
+            state.startTime = Date.now();
+
+            ui.qWrapper.classList.remove('hidden');
+            state.timerInterval = setInterval(updateHUD, 1000);
+            focusRegion(state.region);
+            nextQuestion();
         }
 
         function endGame() {
             state.isPlaying = false;
             clearInterval(state.timerInterval);
-            ui.qWrapper.classList.add('hidden');
             ui.gameRotator.classList.remove('rotated-180');
-            ui.summaryModal.classList.remove('hidden');
+            ui.qWrapper.classList.add('hidden');
 
-            const sumEmoji = document.getElementById('sum-emoji');
             const sumTitle = document.getElementById('sum-title');
             const sumSubtitle = document.getElementById('sum-subtitle');
-            const grid = document.getElementById('sum-stats-grid');
+            const sumBody = document.getElementById('sum-body');
 
             if (state.players === 1) {
                 const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
-                const acc = Math.round((state.correctCount / Math.max(1, state.correctCount + state.wrongCount)) * 100);
-                sumEmoji.textContent = acc >= 80 ? '🏆' : acc >= 50 ? '🎯' : '🌍';
-                sumTitle.textContent = 'Tur Tamamlandı!';
-                sumSubtitle.textContent = `Toplam ${state.totalQuestions} soru`;
-                grid.innerHTML = `
-                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Toplam Puan</div><div class="text-xl font-bold text-emerald-400">${state.score}</div></div>
-                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Doğruluk</div><div class="text-xl font-bold text-sky-400">%${acc}</div></div>
-                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">En İyi Seri</div><div class="text-xl font-bold text-amber-400">🔥 ${state.bestStreak}</div></div>
-                    <div class="glass-btn rounded-2xl p-3"><div class="text-[11px] text-zinc-400">Süre</div><div class="text-xl font-bold text-white">${elapsed} sn</div></div>
+                sumTitle.textContent = 'Tebrikler!';
+                sumSubtitle.textContent = `${REGION_NAMES[state.region]} turu tamamlandı`;
+                sumBody.innerHTML = `
+                    <div class="flex justify-between bg-white/5 rounded-xl px-3.5 py-2"><span class="text-zinc-400">Toplam Puan</span><strong class="text-emerald-300">${state.score}</strong></div>
+                    <div class="flex justify-between bg-white/5 rounded-xl px-3.5 py-2"><span class="text-zinc-400">Doğru / Yanlış</span><strong class="text-white">${state.correctCount} / ${state.wrongCount}</strong></div>
+                    <div class="flex justify-between bg-white/5 rounded-xl px-3.5 py-2"><span class="text-zinc-400">Süre</span><strong class="text-sky-300">${formatTime(elapsed)}</strong></div>
                 `;
             } else {
                 const s0 = state.pStats[0].score;
                 const s1 = state.pStats[1].score;
-                const p1Label = getPlayerName(0);
-                const p2Label = getPlayerName(1);
-                sumEmoji.textContent = s0 === s1 ? '🤝' : '🏆';
-                sumTitle.textContent = s0 === s1 ? 'Berabere!' : (s0 > s1 ? `${p1Label} Kazandı!` : `${p2Label} Kazandı!`);
-                sumSubtitle.textContent = `${state.totalQuestions} soruluk düello sona erdi`;
-                grid.innerHTML = `
-                    <div class="glass-btn rounded-2xl p-3.5 border-emerald-400/30"><div class="text-[11px] text-emerald-300 font-semibold truncate">${p1Label}</div><div class="text-2xl font-bold text-white mt-0.5">${s0}</div><div class="text-[10px] text-zinc-400">${state.pStats[0].correct} D / ${state.pStats[0].wrong} Y</div></div>
-                    <div class="glass-btn rounded-2xl p-3.5 border-sky-400/30"><div class="text-[11px] text-sky-300 font-semibold truncate">${p2Label}</div><div class="text-2xl font-bold text-white mt-0.5">${s1}</div><div class="text-[10px] text-zinc-400">${state.pStats[1].correct} D / ${state.pStats[1].wrong} Y</div></div>
+                if (s0 > s1) sumTitle.textContent = `${state.playerNames[0]} Kazandı!`;
+                else if (s1 > s0) sumTitle.textContent = `${state.playerNames[1]} Kazandı!`;
+                else sumTitle.textContent = 'Berabere!';
+                sumSubtitle.textContent = `${REGION_NAMES[state.region]} • 2 Oyunculu`;
+                sumBody.innerHTML = `
+                    <div class="flex justify-between bg-white/5 rounded-xl px-3.5 py-2"><span>${state.playerNames[0]}</span><strong class="text-sky-300">${s0} P (${state.pStats[0].correct} D)</strong></div>
+                    <div class="flex justify-between bg-white/5 rounded-xl px-3.5 py-2"><span>${state.playerNames[1]}</span><strong class="text-emerald-300">${s1} P (${state.pStats[1].correct} D)</strong></div>
                 `;
             }
+            ui.summaryModal.classList.remove('hidden');
         }
 
         function goHome() {
-            sfx.playClick();
+            sfx.click();
             state.isPlaying = false;
+            state.selectedLearnId = null;
             clearInterval(state.timerInterval);
             ui.topBar.classList.add('hidden');
             ui.qWrapper.classList.add('hidden');
+            ui.learnCard.classList.add('hidden');
             ui.summaryModal.classList.add('hidden');
             ui.menuModal.classList.remove('hidden');
             ui.gameRotator.classList.remove('rotated-180');
             focusRegion('ALL');
         }
 
-        /**************************************************************
-         * 7. EVENT LISTENERS
-         **************************************************************/
+        /******************************************************************
+         * 6. EVENT LISTENERS
+         ******************************************************************/
         document.querySelectorAll('.mode-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                sfx.playClick();
+                sfx.click();
                 document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.mode = btn.dataset.mode;
+                ui.playersSection.classList.toggle('hidden', state.mode === 'learn');
             });
         });
 
         document.querySelectorAll('.region-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                sfx.playClick();
+                sfx.click();
                 document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 state.region = btn.dataset.region;
@@ -1196,19 +1196,55 @@
 
         document.querySelectorAll('.player-btn').forEach(btn => {
             btn.addEventListener('click', () => {
-                sfx.playClick();
+                sfx.click();
                 document.querySelectorAll('.player-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                state.players = parseInt(btn.dataset.players, 10);
-                ui.playerNamesWrap.classList.toggle('hidden', state.players !== 2);
-                ui.rotateOptWrap.classList.toggle('hidden', state.players !== 2);
+                state.players = Number(btn.dataset.players);
+                ui.p2Options.classList.toggle('hidden', state.players !== 2);
             });
         });
 
         document.getElementById('btn-start').addEventListener('click', startGame);
-        document.getElementById('btn-sum-replay').addEventListener('click', startGame);
-        document.getElementById('btn-sum-menu').addEventListener('click', goHome);
         document.getElementById('btn-home').addEventListener('click', goHome);
+        document.getElementById('btn-sum-menu').addEventListener('click', goHome);
+        document.getElementById('btn-sum-replay').addEventListener('click', startGame);
+        document.getElementById('btn-lc-close').addEventListener('click', () => {
+            sfx.click();
+            state.selectedLearnId = null;
+            ui.learnCard.classList.add('hidden');
+            renderGlobe();
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', () => {
+            if (!state.currentTarget) return;
+            sfx.click();
+            state.hintActive = true;
+            focusCountry(state.currentTarget, Math.max(2.0, currentScale / baseScale));
+            renderGlobe();
+            showToast('Ülke sarı renkle işaretlendi', 'warn');
+        });
+
+        document.getElementById('btn-skip').addEventListener('click', () => {
+            if (!state.currentTarget) return;
+            sfx.click();
+            const info = COUNTRY_DB[state.currentTarget.id];
+            showToast(`Atlandı: ${info.flag} ${info.name}`, 'info');
+            state.questionIndex++;
+            nextQuestion();
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+            sfx.click();
+            animateTo(currentRotate, currentScale * 1.35, 220);
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+            sfx.click();
+            animateTo(currentRotate, currentScale * 0.74, 220);
+        });
+        document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+            sfx.click();
+            focusRegion(state.region);
+        });
 
         document.getElementById('btn-sound').addEventListener('click', () => {
             sfx.muted = !sfx.muted;
@@ -1216,54 +1252,39 @@
             document.getElementById('icon-sound-off').classList.toggle('hidden', !sfx.muted);
         });
 
-        document.getElementById('btn-zoom-in').addEventListener('click', () => {
-            sfx.playClick();
-            animateTo(currentRotate, Math.min(baseScale * 6.5, currentScale * 1.35), 280);
-        });
-        document.getElementById('btn-zoom-out').addEventListener('click', () => {
-            sfx.playClick();
-            animateTo(currentRotate, Math.max(baseScale * 0.75, currentScale * 0.74), 280);
-        });
-        document.getElementById('btn-reset-view').addEventListener('click', () => {
-            sfx.playClick();
-            focusRegion(state.region);
-        });
-
-        document.getElementById('btn-hint').addEventListener('click', triggerHint);
-        document.getElementById('btn-skip').addEventListener('click', () => {
-            if (!state.currentTarget) return;
-            sfx.playClick();
-            const info = COUNTRY_DB[state.currentTarget.id];
-            showToast(`Geçildi: ${info.name}`, 'info');
-            if (state.players === 1) state.streak = 0;
-            if (state.players === 2) {
-                state.activePlayer = 1 - state.activePlayer;
-                sfx.playTurn();
-                showToast(`Sıra: ${getPlayerName(state.activePlayer)}`, 'info');
-            }
-            setTimeout(nextQuestion, 650);
-        });
-
-        // Observe container size safely (works even inside rotated parent)
-        if (window.ResizeObserver) {
-            new ResizeObserver(() => resizeCanvas()).observe(ui.globeContainer);
+        // Fullscreen API with vendor fallbacks
+        function syncFsIcons() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            document.getElementById('icon-fs-enter').classList.toggle('hidden', isFs);
+            document.getElementById('icon-fs-exit').classList.toggle('hidden', !isFs);
         }
-        window.addEventListener('resize', resizeCanvas);
-
-        /**************************************************************
-         * 8. INITIALIZATION (Redundant CDNs + Timeout + Fallback)
-         **************************************************************/
-        const WORLD_ATLAS_URLS = [
-            'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
-            'https://unpkg.com/world-atlas@2/countries-110m.json',
-            'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json'
-        ];
-
-        async function fetchWithTimeout(url, timeoutMs = 3500) {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            sfx.click();
+            const el = document.documentElement;
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
             try {
-                const res = await fetch(url, { signal: controller.signal, cache: 'force-cache' });
+                if (!isFs) {
+                    if (el.requestFullscreen) el.requestFullscreen();
+                    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen();
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                }
+            } catch (_) {
+                showToast('Tam ekran desteklenmiyor', 'warn');
+            }
+        });
+        document.addEventListener('fullscreenchange', syncFsIcons);
+        document.addEventListener('webkitfullscreenchange', syncFsIcons);
+
+        /******************************************************************
+         * 7. RELIABLE MULTI-CDN WORLD DATA LOADER
+         ******************************************************************/
+        async function fetchWithTimeout(url, ms = 4000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), ms);
+            try {
+                const res = await fetch(url, { signal: controller.signal });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return await res.json();
             } finally {
@@ -1271,79 +1292,40 @@
             }
         }
 
-        function buildFallbackFeatures() {
-            // Basic rectangular fallback polygons so the game still opens if all CDNs fail
-            const makeBox = (id, lon1, lat1, lon2, lat2) => ({
-                type: 'Feature',
-                id,
-                properties: {},
-                geometry: {
-                    type: 'Polygon',
-                    coordinates: [[[lon1, lat1], [lon2, lat1], [lon2, lat2], [lon1, lat2], [lon1, lat1]]]
-                }
-            });
-            return [
-                makeBox('792', 26, 36, 45, 42),   // Türkiye
-                makeBox('276', 6, 47, 15, 55),    // Almanya
-                makeBox('250', -5, 42, 8, 51),    // Fransa
-                makeBox('724', -9, 36, 3, 44),    // İspanya
-                makeBox('380', 7, 37, 18, 46),    // İtalya
-                makeBox('826', -8, 50, 2, 59),    // Birleşik Krallık
-                makeBox('840', -125, 25, -67, 49),// ABD
-                makeBox('076', -74, -33, -35, 5), // Brezilya
-                makeBox('156', 74, 18, 134, 53),  // Çin
-                makeBox('356', 68, 8, 97, 35),    // Hindistan
-                makeBox('392', 129, 31, 146, 45), // Japonya
-                makeBox('818', 25, 22, 35, 31),   // Mısır
-                makeBox('710', 17, -35, 33, -22), // Güney Afrika
-                makeBox('036', 113, -44, 154, -10)// Avustralya
+        async function loadWorldData() {
+            const urls = [
+                'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
+                'https://unpkg.com/world-atlas@2/countries-110m.json'
             ];
-        }
-
-        function hideLoadingOverlay() {
-            if (!ui.loading) return;
-            ui.loading.classList.add('opacity-0', 'pointer-events-none');
-            setTimeout(() => { ui.loading.classList.add('hidden'); }, 400);
-        }
-
-        window.onload = async function () {
-            if (typeof d3 === 'undefined' || typeof topojson === 'undefined') {
-                hideLoadingOverlay();
-                showToast('Harita kütüphanesi yüklenemedi', 'error');
-                return;
-            }
-
-            resizeCanvas();
-
-            let loadedWorld = null;
-            for (const url of WORLD_ATLAS_URLS) {
+            let world = null;
+            for (const url of urls) {
                 try {
-                    loadedWorld = await fetchWithTimeout(url, 3500);
-                    if (loadedWorld && loadedWorld.objects && loadedWorld.objects.countries) break;
-                } catch (err) {
-                    console.warn('CDN denemesi başarısız:', url, err);
+                    world = await fetchWithTimeout(url, 4000);
+                    if (world && world.objects && world.objects.countries) break;
+                } catch (_) {
+                    ui.loadingSub.textContent = 'Yedek sunucudan yükleniyor...';
                 }
             }
+            if (world && typeof topojson !== 'undefined') {
+                const geo = topojson.feature(world, world.objects.countries);
+                state.features = geo.features.map(f => {
+                    const idStr = String(f.id).padStart(3, '0');
+                    return { ...f, id: idStr };
+                }).filter(f => f.id !== '010'); // Hide Antarctica for cleaner play
+            } else {
+                ui.loadingSub.textContent = 'Bağlantı zayıf, küre açılıyor...';
+                state.features = [];
+            }
+            resizeCanvas();
+            focusRegion('ALL');
+            ui.loadingScreen.style.opacity = '0';
+            setTimeout(() => { ui.loadingScreen.classList.add('hidden'); }, 450);
+        }
 
-            try {
-                if (loadedWorld && loadedWorld.objects && loadedWorld.objects.countries) {
-                    state.features = topojson.feature(loadedWorld, loadedWorld.objects.countries).features.filter(f => f.id !== '010');
-                } else {
-                    state.features = buildFallbackFeatures();
-                    showToast('Çevrimdışı yedek harita açıldı', 'warn');
-                }
-                renderGlobe();
-                fxLoop();
-            } catch (err) {
-                console.error(err);
-                state.features = buildFallbackFeatures();
-                renderGlobe();
-                fxLoop();
-                showToast('Yedek harita ile başlatıldı', 'warn');
-            } finally {
-                hideLoadingOverlay();
-            }
-        };
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            loadWorldData();
+        });
     </script>
 </body>
 </html>
